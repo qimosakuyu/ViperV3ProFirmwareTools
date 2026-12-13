@@ -19,7 +19,7 @@
 
 ## 使用方法 / Quick Start
 
-1. 解压运行版压缩包（确保 `ViperPatcher.exe`、`Viper.patch`、`ViperRollback.patch` 位于同一目录）。
+1. 前往 [Releases 最新版本](https://github.com/qimosakuyu/ViperFirmwareTools/releases/latest) 下载 `ViperFirmwareTools-v1.15.09-win64.zip` 并解压（确保 `ViperPatcher.exe`、`Viper.patch`、`ViperRollback.patch` 位于同一目录）。
 2. 双击运行 `ViperPatcher.exe`，在「目标 / Target」中选择要生成的版本。
 3. 点击「选择文件并生成」或直接把官方原版 `v1.14.00_r2` 拖入窗口。
 4. 工具会在后台线程校验原包 SHA-256、应用差分补丁、写入临时文件、回读再次校验 SHA-256，全部通过后才无覆盖发布到原文件所在目录。
@@ -52,6 +52,10 @@
 ```powershell
 .\verify.ps1 -Source <v1.14.00_r2.exe> -LivehookTarget <v1.15.09.exe> -RollbackTarget <StockRollback.exe> -BuildDir <build\tcc-xxxxxxxx> -Scratch <temp-dir>
 ```
+
+## 关联仓库 / Related Repository
+
+- **[ViperConfig](https://github.com/qimosakuyu/ViperConfig)**：配套的轻量离线 Windows x64 配置驱动工具（原厂固件开箱即用，刷入 `v1.15.09 livehook` 固件后可自动解锁实时传感器寄存器控制项）。
 
 ## 边界说明与许可
 
