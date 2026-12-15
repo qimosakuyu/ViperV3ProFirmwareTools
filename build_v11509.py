@@ -189,8 +189,22 @@ def calc_pe_checksum(data: bytes) -> int:
     return (total + n) & 0xFFFFFFFF
 
 
+def _is_same_target(a: Path, b: Path) -> bool:
+    try:
+        if a.exists() and b.exists() and os.path.samefile(a, b):
+            return True
+    except OSError:
+        pass
+    try:
+        return a.resolve(strict=False) == b.resolve(strict=False)
+    except OSError:
+        return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
 def build_v11509(official_path: Path, output_path: Path, force: bool = False) -> None:
     require(official_path.is_file(), f"Official updater not found: {official_path}")
+    if _is_same_target(official_path, output_path):
+        raise ValueError(f"Output path must not be the same file as official input: {output_path}")
     if output_path.exists() and not force:
         raise FileExistsError(f"Output already exists (use --force to overwrite): {output_path}")
 
@@ -395,8 +409,10 @@ def build_v11509(official_path: Path, output_path: Path, force: bool = False) ->
     # 6. Write to temp file, verify independently, then publish
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_name(f".{output_path.name}.{os.getpid()}.tmp")
+    created_tmp = False
     try:
         with tmp_path.open("xb") as f:
+            created_tmp = True
             f.write(new_exe)
             f.flush()
             os.fsync(f.fileno())
@@ -446,7 +462,7 @@ def build_v11509(official_path: Path, output_path: Path, force: bool = False) ->
         else:
             os.rename(tmp_path, output_path)
     except Exception:
-        if tmp_path.exists():
+        if created_tmp and tmp_path.exists():
             tmp_path.unlink()
         raise
 

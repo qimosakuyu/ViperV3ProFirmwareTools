@@ -64,6 +64,8 @@ def verify_patch(src: bytes, patch: bytes, expected_dst_sha: str) -> None:
         raise SystemExit("Generated patch source length mismatch")
     if patch[12:44] != hashlib.sha256(src).digest():
         raise SystemExit("Generated patch source hash mismatch")
+    if patch[44:76] != bytes.fromhex(expected_dst_sha):
+        raise SystemExit("Generated patch target hash mismatch")
     out = bytearray()
     pos = 76
     while pos < len(patch):
@@ -84,6 +86,18 @@ def verify_patch(src: bytes, patch: bytes, expected_dst_sha: str) -> None:
         raise SystemExit("Generated patch roundtrip verification failed")
 
 
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        if a.exists() and b.exists() and os.path.samefile(a, b):
+            return True
+    except OSError:
+        pass
+    try:
+        return a.resolve(strict=False) == b.resolve(strict=False)
+    except OSError:
+        return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--mode", choices=tuple(TARGETS.keys()), default="livehook",
@@ -94,6 +108,8 @@ def main() -> None:
     ap.add_argument("output", type=Path)
     args = ap.parse_args()
 
+    if _same_file(args.output, args.source) or _same_file(args.output, args.target):
+        raise SystemExit(f"Output path must not match source or target file: {args.output}")
     if args.output.exists() and not args.force:
         raise SystemExit(f"Output already exists (use --force to overwrite): {args.output}")
 
@@ -104,8 +120,11 @@ def main() -> None:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     tmp = args.output.with_name(f".{args.output.name}.{os.getpid()}.tmp")
+    created_tmp = False
+    published = False
     try:
         with tmp.open("xb") as f:
+            created_tmp = True
             f.write(patch)
             f.flush()
             os.fsync(f.fileno())
@@ -115,10 +134,10 @@ def main() -> None:
             os.replace(tmp, args.output)
         else:
             os.rename(tmp, args.output)
-    except Exception:
-        if tmp.exists():
+        published = True
+    finally:
+        if created_tmp and not published and tmp.exists():
             tmp.unlink()
-        raise
 
     print(len(recheck), hashlib.sha256(recheck).hexdigest())
 
