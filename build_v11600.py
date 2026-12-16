@@ -438,7 +438,7 @@ def build_upsert_fn(base_va: int) -> bytes:
     e16(0x786F)  # ldrb r7, [r5, #1] ; entry.reg
     e16(0x428F)  # cmp  r7, r1
     b_next2 = len(code); e16(0xD100)
-    # Match found -> update val in place
+    # Match found -> update val in place -> return 1
     e16(0x70AA)  # strb r2, [r5, #2]
     b_ret1 = len(code); e16(0xE000)
 
@@ -449,12 +449,18 @@ def build_upsert_fn(base_va: int) -> bytes:
 
     append_off = len(code)
     e16(0x2B10)  # cmp  r3, #16
-    b_ret2 = len(code); e16(0xD200)  # bhs done (full)
+    b_ret2 = len(code); e16(0xD200)  # bhs full_off
     e16(0x7028)  # strb r0, [r5, #0]
     e16(0x7069)  # strb r1, [r5, #1]
     e16(0x70AA)  # strb r2, [r5, #2]
     e16(0x3301)  # adds r3, #1
     e16(0x7223)  # strb r3, [r4, #8]
+    ret_ok_off = len(code)
+    e16(0x2001)  # movs r0, #1 (stored/updated)
+    b_done = len(code); e16(0xE000)
+
+    full_off = len(code)
+    e16(0x2000)  # movs r0, #0 (table full)
 
     done_off = len(code)
     e16(0xBDF0)  # pop {r4, r5, r6, r7, pc}
@@ -489,9 +495,10 @@ def build_upsert_fn(base_va: int) -> bytes:
     patch_c(b_append, 0xD200, append_off)
     patch_c(b_next1, 0xD100, next_off)
     patch_c(b_next2, 0xD100, next_off)
-    patch_b(b_ret1, done_off)
+    patch_b(b_ret1, ret_ok_off)
     patch_b(b_scan, scan_off)
-    patch_c(b_ret2, 0xD200, done_off)
+    patch_c(b_ret2, 0xD200, full_off)
+    patch_b(b_done, done_off)
     return bytes(code)
 
 

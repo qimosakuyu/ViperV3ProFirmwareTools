@@ -47,12 +47,12 @@ HID_STATUS_EXIT_VA = 0x2000A70A # strb r0, [r7]; b 0x2000AC10
 HID_NOTSUP_VA = 0x20009B8C
 
 # Cave layout inside verified 463-byte zero cave (0x2000DC31..0x2000DDFF)
-HANDLER_VA = 0x2000DC34       # 178 B: 0B:86 op=1/2/3/4 with PRIMASK save/restore + SPI return checks
-UPSERT_FN_VA = 0x2000DCE8     #  92 B: upsert_override (uses mvns for ~MAGIC1)
-REPLAY_FN_VA = 0x2000DD44     #  76 B: replay_overrides (checks bank-select return value)
-POST_INIT_VA = 0x2000DD90     #  36 B: set_motion_sync + 06:6E=0x80 + replay_overrides
-CLEAR_FN_VA = 0x2000DDB4      #  16 B: clear_overrides
-QUERY_FN_VA = 0x2000DDC4      #  40 B: query_overrides (ends 0x2000DDEC, 20 B free margin)
+HANDLER_VA = 0x2000DC34       # 176 B: 0B:86 op=1/2/3/4 with PRIMASK save/restore + SPI return checks
+UPSERT_FN_VA = 0x2000DCE4     #  92 B: upsert_override (uses mvns for ~MAGIC1)
+REPLAY_FN_VA = 0x2000DD40     #  76 B: replay_overrides (checks bank-select return value)
+POST_INIT_VA = 0x2000DD8C     #  44 B: set_motion_sync + checked 06:6E=0x80 + checked bank0 -> replay_overrides
+CLEAR_FN_VA = 0x2000DDB8      #  16 B: clear_overrides
+QUERY_FN_VA = 0x2000DDC8      #  40 B: query_overrides (ends 0x2000DDF0, 16 B free margin)
 
 # Verified unused SRAM slot (max .bss=0x04003E7A, stack bottom=0x04006000)
 PERSIST_RAM_VA = 0x04005F00
@@ -481,12 +481,22 @@ def build_post_init_fn(base_va: int) -> bytes:
     code.extend(encode_thumb_bl(cur_va(), MOTION_SYNC_VA))
     e16(0x207F); e16(0x2106)  # bank 6
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
+    e16(0x2800)  # cmp r0, #0
+    b_skip6e = len(code); e16(0xD000)
     e16(0x206E); e16(0x2180)  # 06:6E = 0x80 (20K FPS triple parity with Viper V3 Pro!)
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
+    restore_b0 = len(code)
     e16(0x207F); e16(0x2100)  # restore bank 0
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
+    e16(0x2800)  # cmp r0, #0
+    b_skip_rep = len(code); e16(0xD000)
     code.extend(encode_thumb_bl(cur_va(), REPLAY_FN_VA))
+    exit_off = len(code)
     e16(0xBD10)  # pop {r4, pc}
+    for off, tgt in ((b_skip6e, restore_b0), (b_skip_rep, exit_off)):
+        d = (tgt - (off + 4)) // 2
+        require(-128 <= d <= 127, f"post_init cond out of range: {d}")
+        struct.pack_into("<H", code, off, 0xD000 | (d & 0xFF))
     return bytes(code)
 
 

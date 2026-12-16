@@ -66,14 +66,14 @@
 1. **Viper V3 Pro (`00C0/00C1`) `v1.16.00_compress_persist`**（`build_v11600.py`）
    - 14 张传感器模式表无损压缩（`0x17788..0x1B3AA`：`15,394 B -> 4,468 B`，回收 `10,926 B` Flash，独立原版二进制仿真 `1,920 == 1,920` 条操作零差异）；
    - `0x2003FF00` 双魔数常驻覆盖表 + **按位掩码 RMW 重放**（`05:44` `0x40`、`0D:48` `0x01`、`06:6B` `0x3F`、`0D:4F` `0x83`、`00:40` `0x80`，跨表切换不覆盖非目标位）+ 挂钩 `0x1B4DA` 与 `0x2621A`（`0x16B6C` 独立重初始化路径）；`Dev1/Flash1` 接收器零改动。
-   - 输入官方原版 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`（`80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332`）-> 期望输出 `ViperV3Pro_v1.16.00_compress_persist.exe`（`5,487,615 B`，SHA-256 `6eba29fb45ea97723a1ed76e52ca23c6b94e5557b51fcdc66b2142218ac63d20`）。
+   - 输入官方原版 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`（`80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332`）-> 期望输出 `ViperV3Pro_v1.16.00_compress_persist.exe`（`5,487,625 B`，SHA-256 `659d36f95b1985a94fcfac76cb70e760832a3199bbc3d4ecb3cb62f2faa507c0`）。
 2. **Viper V3 Pro 原厂回滚包 `StockRollback_v1.14.00_r3`**（`build_v3p_rollback_r3.py`）
    - `DevFWVer2 = 1.99.00`，`Dev1/Dev2/Flash1` 载荷已逐字节核对与官方 `v1.14.00` 一致（去官方签名、真机回退未验证）。
    - 期望输出 `ViperV3Pro_StockRollback_v1.14.00_r3.exe`（`5,494,490 B`，SHA-256 `42b1573523c1417bbdf0cdf217d25acec16acc8cfb6419fc589ad497a92f2f23`）。
 3. **DeathAdder V3 有线版 (`00B2`) `v1.03.00_livehook`**（`build_dav3_v10300.py`）
    - 20,000 FPS 三联解锁（`06:6D 8F->98`、`06:53 03->02` x2、`06:6E=0x80`）、`05:44=0x45` 核验、Motion Sync 默认关闭；
    - `0B:86` 实时接口带 `PRIMASK` 现场保存/还原与全路径 SPI 布尔返回值核验（选页/写入/读出/恢复任一失败即返回 HID `status=0x03` 且绝不写入持久表，合法 `0xFF` 读值与 SPI 失败严格区分）+ `0x04005F00` 双魔数持久覆盖表。
-   - 输入官方原版 `DeathAdderV3_00B2_FirmwareUpdater_v1.02.00_r1.exe` -> 期望输出 `DeathAdderV3_00B2_v1.03.00_livehook.exe`（`14,030,692 B`，SHA-256 `7cc77fada82c0aadc1a2c7a81abbeb22ab39019cc9dc8a577f2a1c2c27be1b94`）。
+   - 输入官方原版 `DeathAdderV3_00B2_FirmwareUpdater_v1.02.00_r1.exe` -> 期望输出 `DeathAdderV3_00B2_v1.03.00_livehook.exe`（`14,030,689 B`，SHA-256 `42654b6ff0c62bd8df5292149dce7821f76c1fbd00a703c5589289a75f6c2315`）。
 4. **DeathAdder V3 有线版 (`00B2`) 原厂回滚包 `StockRollback_v1.02.00_r1`**（`build_dav3_rollback.py`）
    - `DevFWVer = 1.09.00`，`DevFWLine` 载荷已逐字节核对与官方 `v1.02.00` 一致（去官方签名、真机回退未验证）。
    - 期望输出 `DeathAdderV3_00B2_StockRollback_v1.02.00_r1.exe`（`14,030,316 B`，SHA-256 `622fc3bc4c77630735fe3f4ab7b4077c156552423429264bf1a69c78582cc2ca`）。
