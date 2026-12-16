@@ -38,13 +38,18 @@ SENSOR_READ_VA = 0x265C0
 DELAY_MS_VA = 0x219D8
 MODE_TAIL_VA = 0x16B14
 
-# Reclaimed code & table-pointer placement inside T00's free region (after T00's ~278 B data)
+# Reclaimed code & table-pointer placement inside T00's free region (after T00's ~278 B data, ends before T01 @ 0x17BCA)
 PTR_TABLE_VA = 0x17900       # 14 * 4 = 56 B (0x17900..0x17937)
-MODE_INTERP_VA = 0x17940     # ~84 B
-REPLAY_FN_VA = 0x179A0       # ~88 B
-UPSERT_FN_VA = 0x17A00       # ~116 B
-CLEAR_FN_VA = 0x17A80        # ~28 B
-QUERY_FN_VA = 0x17AA0        # ~36 B
+MODE_INTERP_VA = 0x17938     # ~104 B (supports W, DELAY, RMW40, READ40_WCONST)
+REPLAY_FN_VA = 0x179B0       # ~152 B (masked RMW replay for 05:44, 0D:48, 06:6B, 0D:4F, 00:40)
+UPSERT_FN_VA = 0x17A50       # ~108 B
+CLEAR_FN_VA = 0x17AC0        # ~20 B
+QUERY_FN_VA = 0x17AD8        # ~44 B
+WRAPPER_0B86_VA = 0x17B08    # ~76 B
+POST_DISPATCH_VA = 0x17B58   # 12 B: bl 0x26178 + bl REPLAY_FN_VA
+POST_INIT_16B6C_VA = 0x17B68 # 12 B: bl 0x16B6C + bl REPLAY_FN_VA
+REINIT_16B6C_CALL_VA = 0x2621A
+REINIT_16B6C_FN_VA = 0x16B6C
 
 PERSIST_RAM_VA = 0x2003FF00
 PERSIST_MAGIC1 = 0x56313630  # "V160"
@@ -139,12 +144,14 @@ def encode_table_stream(ops: list) -> bytes:
     for op in ops:
         if op[0] == "W":
             reg, val = op[1], op[2]
-            b15.require(0 <= reg < 0xFD and 0 <= val <= 0xFF, f"Invalid W op: {op}")
+            b15.require(0 <= reg < 0xFC and 0 <= val <= 0xFF, f"Invalid W op: {op}")
             out.extend((reg, val))
         elif op[0] == "DELAY":
             out.extend((0xFE, op[1] & 0xFF))
         elif op[0] == "RMW40":
             out.extend((0xFD, op[1] & 0xFF))
+        elif op[0] == "READ40_W":
+            out.extend((0xFC, op[1] & 0xFF))
         else:
             raise RuntimeError(f"Unknown op: {op}")
     out.extend((0xFF, 0x00))
@@ -185,8 +192,8 @@ def build_mode_interpreter(base_va: int) -> bytes:
 
     chk_rmw_off = len(code)
     e16(0x28FD)  # cmp  r0, #0xFD
-    bne_write_off = len(code)
-    e16(0xD100)  # bne  do_write
+    bne_chk_r40w_off = len(code)
+    e16(0xD100)  # bne  chk_r40w
     # RMW40: r5 = or_bits; r0 = sensor_read(0x40); sensor_write(0x40, (r0 & 0xFC) | r5)
     e16(0x460D)  # mov  r5, r1
     e16(0x2040)  # movs r0, #0x40
@@ -198,6 +205,20 @@ def build_mode_interpreter(base_va: int) -> bytes:
     e16(0x2040)  # movs r0, #0x40
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
     b_loop2_off = len(code)
+    e16(0xE000)  # b    loop
+
+    chk_r40w_off = len(code)
+    e16(0x28FC)  # cmp  r0, #0xFC
+    bne_write_off = len(code)
+    e16(0xD100)  # bne  do_write
+    # READ40_W: preserves exact v1.15.09 sensor_read(0x40) before sensor_write(0x40, r1)
+    e16(0x460D)  # mov  r5, r1
+    e16(0x2040)  # movs r0, #0x40
+    code.extend(encode_thumb_bl(cur_va(), SENSOR_READ_VA))
+    e16(0x2040)  # movs r0, #0x40
+    e16(0x4629)  # mov  r1, r5
+    code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
+    b_loop4_off = len(code)
     e16(0xE000)  # b    loop
 
     do_write_off = len(code)
@@ -233,23 +254,29 @@ def build_mode_interpreter(base_va: int) -> bytes:
 
     patch_cond(beq_end_off, 0xD000, end_loop_off)
     patch_cond(bne_chk_rmw_off, 0xD100, chk_rmw_off)
+    patch_cond(bne_chk_r40w_off, 0xD100, chk_r40w_off)
     patch_cond(bne_write_off, 0xD100, do_write_off)
     patch_b(b_loop1_off, loop_off)
     patch_b(b_loop2_off, loop_off)
     patch_b(b_loop3_off, loop_off)
+    patch_b(b_loop4_off, loop_off)
     return bytes(code)
 
 
 def build_replay_fn(base_va: int) -> bytes:
     """void replay_overrides(void):
     If PERSIST_RAM_VA has valid double-magic and 0 < count <= 16, replay all (bank, reg, val)
-    writes via sensor_write(0x2660C) and restore bank 0.
+    entries using masked RMW for shared-bit registers (05:44 mask 0x40, 0D:48 mask 0x01,
+    06:6B mask 0x3F, 0D:4F mask 0x83, 00:40 mask 0x80) so mode-table bits are never clobbered!
     """
     code = bytearray()
     def cur_va(): return base_va + len(code)
     def e16(hw): code.extend(struct.pack("<H", hw))
 
-    e16(0xB570)  # push {r4, r5, r6, lr}
+    e16(0xB5F0)  # push {r4, r5, r6, r7, lr} -> plus r3? Wait: 5 regs = 20B; push {r4, r5, r6, r7, lr} -> add r3 for 8-byte align!
+    # Use push {r3, r4, r5, r6, r7, lr} (6 regs = 24 B, 8-byte AAPCS aligned!)
+    code[-2:] = struct.pack("<H", 0xB5F8)
+
     l_ram = len(code); e16(0x4C00)  # ldr r4, =PERSIST_RAM_VA
     e16(0x6820)  # ldr r0, [r4, #0]
     l_m1 = len(code); e16(0x4900)   # ldr r1, =PERSIST_MAGIC1
@@ -257,7 +284,7 @@ def build_replay_fn(base_va: int) -> bytes:
     b_exit1 = len(code); e16(0xD100)
 
     e16(0x6860)  # ldr r0, [r4, #4]
-    l_m2 = len(code); e16(0x4900)   # ldr r1, =PERSIST_MAGIC2
+    e16(0x43C9)  # mvns r1, r1      ; PERSIST_MAGIC2 = ~PERSIST_MAGIC1
     e16(0x4288)  # cmp r0, r1
     b_exit2 = len(code); e16(0xD100)
 
@@ -272,8 +299,41 @@ def build_replay_fn(base_va: int) -> bytes:
     e16(0x207F)  # movs r0, #0x7F
     e16(0x7821)  # ldrb r1, [r4, #0] ; bank
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
+
+    # Lookup mask in embedded 3-byte table (bank, reg, mask), terminated by 0xFF
+    l_mtbl = len(code); e16(0xA600) # adr r6, mask_table
+    e16(0x7822)  # ldrb r2, [r4, #0] ; bank
+    e16(0x7863)  # ldrb r3, [r4, #1] ; reg
+    mscan_off = len(code)
+    e16(0x7830)  # ldrb r0, [r6, #0] ; tbl.bank
+    e16(0x28FF)  # cmp  r0, #0xFF
+    b_whole = len(code); e16(0xD000) # beq write_whole
+    e16(0x4290)  # cmp  r0, r2
+    b_mnext1 = len(code); e16(0xD100)
+    e16(0x7870)  # ldrb r0, [r6, #1] ; tbl.reg
+    e16(0x4298)  # cmp  r0, r3
+    b_mhit = len(code); e16(0xD000)  # beq masked_rmw
+    mnext_off = len(code)
+    e16(0x3603)  # adds r6, #3
+    b_mscan = len(code); e16(0xE000)
+
+    # masked_rmw: r7 = mask, cur = sensor_read(reg), val = (cur & ~mask) | (stored_val & mask)
+    mhit_off = len(code)
+    e16(0x78B7)  # ldrb r7, [r6, #2] ; mask
+    e16(0x4618)  # mov  r0, r3       ; reg
+    code.extend(encode_thumb_bl(cur_va(), SENSOR_READ_VA))
+    e16(0x43B8)  # bics r0, r7       ; cur & ~mask
+    e16(0x78A1)  # ldrb r1, [r4, #2] ; stored_val
+    e16(0x4039)  # ands r1, r7       ; stored_val & mask
+    e16(0x4301)  # orrs r1, r0       ; merged val
+    e16(0x7860)  # ldrb r0, [r4, #1] ; reg
+    b_dowrite = len(code); e16(0xE000)
+
+    whole_off = len(code)
     e16(0x7860)  # ldrb r0, [r4, #1] ; reg
     e16(0x78A1)  # ldrb r1, [r4, #2] ; val
+
+    dowrite_off = len(code)
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
     e16(0x3403)  # adds r4, #3
     e16(0x3D01)  # subs r5, #1
@@ -285,17 +345,28 @@ def build_replay_fn(base_va: int) -> bytes:
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
 
     exit_off = len(code)
-    e16(0xBD70)  # pop {r4, r5, r6, pc}
+    e16(0xBDF8)  # pop {r3, r4, r5, r6, r7, pc}
 
     if len(code) % 4:
         e16(0xBF00)
     lit_ram = len(code); code.extend(struct.pack("<I", PERSIST_RAM_VA))
     lit_m1 = len(code); code.extend(struct.pack("<I", PERSIST_MAGIC1))
-    lit_m2 = len(code); code.extend(struct.pack("<I", PERSIST_MAGIC2))
+    mtbl_off = len(code)
+    # Mask table: (bank, reg, mask) matching settings.c masked fields + 00:40 sleep bit
+    code.extend(bytes([
+        0x05, 0x44, 0x40,  # CPI downshift bit 6
+        0x0D, 0x48, 0x01,  # Motion Sync bit 0
+        0x06, 0x6B, 0x3F,  # Deadzone bits 0..5
+        0x0D, 0x4F, 0x83,  # High-DPI bits 0,1,7
+        0x00, 0x40, 0x80,  # Sensor sleep bit 7
+        0xFF,              # terminator
+    ]))
+    while len(code) % 4:
+        code.append(0x00)
 
     def patch_ldr(off, reg_hi, lit_off):
         imm8 = ((base_va + lit_off) - ((base_va + off + 4) & ~3)) // 4
-        b15.require(0 <= imm8 <= 255, f"LDR out of range: {imm8}")
+        b15.require(0 <= imm8 <= 255, f"LDR/ADR out of range: {imm8}")
         struct.pack_into("<H", code, off, reg_hi | imm8)
 
     def patch_c(off, op_hi, tgt):
@@ -303,13 +374,23 @@ def build_replay_fn(base_va: int) -> bytes:
         b15.require(-128 <= d <= 127, f"cond out of range: {d}")
         struct.pack_into("<H", code, off, op_hi | (d & 0xFF))
 
+    def patch_b(off, tgt):
+        d = (tgt - (off + 4)) // 2
+        b15.require(-1024 <= d <= 1023, f"b out of range: {d}")
+        struct.pack_into("<H", code, off, 0xE000 | (d & 0x7FF))
+
     patch_ldr(l_ram, 0x4C00, lit_ram)
     patch_ldr(l_m1, 0x4900, lit_m1)
-    patch_ldr(l_m2, 0x4900, lit_m2)
+    patch_ldr(l_mtbl, 0xA600, mtbl_off)
     patch_c(b_exit1, 0xD100, exit_off)
     patch_c(b_exit2, 0xD100, exit_off)
     patch_c(b_exit3, 0xD000, exit_off)
     patch_c(b_exit4, 0xD800, exit_off)
+    patch_c(b_whole, 0xD000, whole_off)
+    patch_c(b_mnext1, 0xD100, mnext_off)
+    patch_c(b_mhit, 0xD000, mhit_off)
+    patch_b(b_mscan, mscan_off)
+    patch_b(b_dowrite, dowrite_off)
     patch_c(b_loop, 0xD100, loop_off)
     return bytes(code)
 
@@ -529,14 +610,12 @@ def build_v11600_0b86_wrapper(base_va: int) -> bytes:
     return bytes(code)
 
 
-WRAPPER_0B86_VA = 0x17B00
-POST_DISPATCH_VA = 0x17B60   # 12 B: push {r4, lr}; bl 0x26178; bl REPLAY_FN_VA; pop {r4, pc}
 MOTION_SYNC_FN_VA = 0x26178
 DISPATCH_EXIT_BW_VA = 0x1B4DA
 
 
 def build_post_dispatch_fn(base_va: int) -> bytes:
-    """Post-dispatcher tail @ 0x17B60 (replaces 0x1B4DA: b.w 0x26178).
+    """Post-dispatcher tail @ POST_DISPATCH_VA (replaces 0x1B4DA: b.w 0x26178).
     Runs stock 0x26178 (Motion Sync) first, then replays persistent overrides so
     even 0D:48 (Motion Sync ON/OFF) survives DPI/polling switches and sleep/wake!
     8-byte AAPCS stack aligned (push 2 regs = 8 B).
@@ -545,6 +624,19 @@ def build_post_dispatch_fn(base_va: int) -> bytes:
     def cur_va(): return base_va + len(code)
     code.extend(struct.pack("<H", 0xB510))  # push {r4, lr}
     code.extend(encode_thumb_bl(cur_va(), MOTION_SYNC_FN_VA))
+    code.extend(encode_thumb_bl(cur_va(), REPLAY_FN_VA))
+    code.extend(struct.pack("<H", 0xBD10))  # pop  {r4, pc}
+    return bytes(code)
+
+
+def build_post_reinit_fn(base_va: int) -> bytes:
+    """Post-reinit wrapper @ POST_INIT_16B6C_VA (replaces 0x2621A: bl 0x16B6C).
+    Ensures the independent sensor re-init path 0x2614C->0x2621A->0x16B6C also replays overrides.
+    """
+    code = bytearray()
+    def cur_va(): return base_va + len(code)
+    code.extend(struct.pack("<H", 0xB510))  # push {r4, lr}
+    code.extend(encode_thumb_bl(cur_va(), REINIT_16B6C_FN_VA))
     code.extend(encode_thumb_bl(cur_va(), REPLAY_FN_VA))
     code.extend(struct.pack("<H", 0xBD10))  # pop  {r4, pc}
     return bytes(code)
@@ -623,7 +715,7 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
         end = TABLES[idx + 1] if idx + 1 < len(TABLES) else TABLE_END
         ops = extract_table_ops(bytes(unlocked_dev2), base_va, start, end)
         if idx in aligned_0040_indices:
-            ops = [("W", 0x40, 0x83) if o[0] == "RMW40" else o for o in ops]
+            ops = [("READ40_W", 0x83) if o[0] == "RMW40" else o for o in ops]
         stream = encode_table_stream(ops)
         b15.require(8 + len(stream) <= (end - start), f"Table T{idx:02d} stream overflow")
         table_streams.append((start, end, ops, stream))
@@ -665,6 +757,7 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
     query_bytes = build_query_fn(QUERY_FN_VA)
     wrapper_bytes = build_v11600_0b86_wrapper(WRAPPER_0B86_VA)
     post_disp_bytes = build_post_dispatch_fn(POST_DISPATCH_VA)
+    post_reinit_bytes = build_post_reinit_fn(POST_INIT_16B6C_VA)
 
     placements = [
         (PTR_TABLE_VA, ptr_bytes, "ptr_table[14]"),
@@ -675,6 +768,7 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
         (QUERY_FN_VA, query_bytes, "query_overrides"),
         (WRAPPER_0B86_VA, wrapper_bytes, "wrapper_0b86"),
         (POST_DISPATCH_VA, post_disp_bytes, "post_dispatch"),
+        (POST_INIT_16B6C_VA, post_reinit_bytes, "post_reinit_16b6c"),
     ]
     prev_end = t00_data_end
     for va, blob, label in placements:
@@ -687,6 +781,11 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
     orig_exit_bw = encode_thumb_bw(DISPATCH_EXIT_BW_VA, MOTION_SYNC_FN_VA)
     b15.require(final_dev2[DISPATCH_EXIT_BW_VA - base_va : DISPATCH_EXIT_BW_VA - base_va + 4] == orig_exit_bw, "0x1B4DA b.w 0x26178 anchor mismatch")
     final_dev2[DISPATCH_EXIT_BW_VA - base_va : DISPATCH_EXIT_BW_VA - base_va + 4] = encode_thumb_bw(DISPATCH_EXIT_BW_VA, POST_DISPATCH_VA)
+
+    # C3. Hook independent re-init call 0x2621A (bl 0x16B6C -> bl POST_INIT_16B6C_VA)
+    orig_reinit_bl = encode_thumb_bl(REINIT_16B6C_CALL_VA, REINIT_16B6C_FN_VA)
+    b15.require(final_dev2[REINIT_16B6C_CALL_VA - base_va : REINIT_16B6C_CALL_VA - base_va + 4] == orig_reinit_bl, "0x2621A bl 0x16B6C anchor mismatch")
+    final_dev2[REINIT_16B6C_CALL_VA - base_va : REINIT_16B6C_CALL_VA - base_va + 4] = encode_thumb_bl(REINIT_16B6C_CALL_VA, POST_INIT_16B6C_VA)
 
     # D. Install proven v1.15.09 0B:86 handler @ 0x10100 + entry hook @ 0x2471A,
     #    and point RAM trampoline @ 0x29C40 literal (0x29C5C) to WRAPPER_0B86_VA | 1!
