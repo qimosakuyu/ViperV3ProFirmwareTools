@@ -1,0 +1,31 @@
+{
+  "release": "ViperV3Pro-00C0-00C1-v1.16.00-r4",
+  "official": {
+    "name": "ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe",
+    "bytes": 5506504,
+    "sha256": "80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332"
+  },
+  "modes": {
+    "livehook": {
+      "patch": "livehook.vfp",
+      "patch_bytes": 164514,
+      "patch_sha256": "a8f1043145fbe18f30a4d10d2e37afe7365092ff8f6028fb151ac3a7b0cd3c29",
+      "output": "ViperV3Pro_v1.16.00_compress_persist.exe",
+      "output_bytes": 5487625,
+      "output_sha256": "659d36f95b1985a94fcfac76cb70e760832a3199bbc3d4ecb3cb62f2faa507c0"
+    },
+    "rollback": {
+      "patch": "rollback.vfp",
+      "patch_bytes": 66152,
+      "patch_sha256": "50db8a6b998dc11f1bd01386160c6ccf29a97cf26aff0dcdf11f26953d430ba3",
+      "output": "ViperV3Pro_StockRollback_v1.14.00_r3.exe",
+      "output_bytes": 5494490,
+      "output_sha256": "42b1573523c1417bbdf0cdf217d25acec16acc8cfb6419fc589ad497a92f2f23"
+    }
+  },
+  "asset": {
+    "name": "ViperV3Pro-00C0-00C1-v1.16.00-r4-patches.zip",
+    "bytes": 229718,
+    "sha256": "308c3d37fbdf08e90581685ea1b6d13f3ab6a3f5c5f0df8625d8ee880e1cafce"
+  }
+}
