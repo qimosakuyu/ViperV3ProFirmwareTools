@@ -1,5 +1,13 @@
 # ViperFirmwareTools · 双模式离线差分补丁器与纯 Python 固件构造器
 
+## 当前实验补丁 / Experimental releases
+
+- [毒蝰 V3 Pro v1.16.00 r4（00C0/00C1）](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4)
+- [炼狱蝰蛇 V3 有线 v1.03.00 r4（00B2）](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/dav3-v1.03.00-r4)
+- [RazerConfig v1.0.3 与传感器功能指南](https://github.com/qimosakuyu/RazerConfig/releases/tag/v1.0.3#传感器与高级功能指南)
+
+这两份 r4 仅发布补丁和离线合成脚本，不上传厂商或合成的升级器。只通过离线验证，真机刷写及回滚未验收；请勿跨机型使用。下文的 v1.15.09 GUI 与其内置补丁仍单独使用，不适用于 r4。
+
 > **未实机测试免责声明 / Untested on Real Hardware Disclaimer (v1.16.00 & DeathAdder V3 v1.03.00)**
 >
 > 新增的纯 Python 构造脚本（Viper V3 Pro `v1.16.00_compress_persist` / `StockRollback v1.14.00_r3` 与 DeathAdder V3 有线版 `00B2` `v1.03.00_livehook` / `StockRollback v1.02.00_r1`）已完成 Capstone 静态反汇编、离线 Thumb-2 仿真与独立 L3 红队审计（`53 PASS / 1,920 条独立仿真零差异` + `190 PASS`），但**尚未在真实鼠标硬件上完成上机实测**。所有重封装回滚包**载荷已逐字节核对与原厂一致，但无官方数字签名且真机回退/断电恢复尚未验证**。刷机务必有线直连、全程不断电并准备独立恢复方案；刷写固件风险自担。
