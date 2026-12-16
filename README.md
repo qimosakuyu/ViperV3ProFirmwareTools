@@ -73,7 +73,7 @@
 3. **DeathAdder V3 有线版 (`00B2`) `v1.03.00_livehook`**（`build_dav3_v10300.py`）
    - 20,000 FPS 三联解锁（`06:6D 8F->98`、`06:53 03->02` x2、`06:6E=0x80`）、`05:44=0x45` 核验、Motion Sync 默认关闭；
    - `0B:86` 实时接口带 `PRIMASK` 现场保存/还原与全路径 SPI 布尔返回值核验（选页/写入/读出/恢复任一失败即返回 HID `status=0x03` 且绝不写入持久表，合法 `0xFF` 读值与 SPI 失败严格区分）+ `0x04005F00` 双魔数持久覆盖表。
-   - 输入官方原版 `DeathAdderV3_00B2_FirmwareUpdater_v1.02.00_r1.exe` -> 期望输出 `DeathAdderV3_00B2_v1.03.00_livehook.exe`（`14,030,695 B`，SHA-256 `d85edaa730861396f613fa19979c34a36b12cd0b5eaba4cbc80fe68135fd8961`）。
+   - 输入官方原版 `DeathAdderV3_00B2_FirmwareUpdater_v1.02.00_r1.exe` -> 期望输出 `DeathAdderV3_00B2_v1.03.00_livehook.exe`（`14,030,692 B`，SHA-256 `7cc77fada82c0aadc1a2c7a81abbeb22ab39019cc9dc8a577f2a1c2c27be1b94`）。
 4. **DeathAdder V3 有线版 (`00B2`) 原厂回滚包 `StockRollback_v1.02.00_r1`**（`build_dav3_rollback.py`）
    - `DevFWVer = 1.09.00`，`DevFWLine` 载荷已逐字节核对与官方 `v1.02.00` 一致（去官方签名、真机回退未验证）。
    - 期望输出 `DeathAdderV3_00B2_StockRollback_v1.02.00_r1.exe`（`14,030,316 B`，SHA-256 `622fc3bc4c77630735fe3f4ab7b4077c156552423429264bf1a69c78582cc2ca`）。

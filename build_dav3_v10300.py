@@ -262,14 +262,13 @@ def build_0b86_handler(base_va: int) -> bytes:
     emit16(0xD000)              # beq  +0 (skip movs r6, #1)
     emit16(0x2601)              # movs r6, #1
 
-    # done_rw: always restore bank 0 (and fail if restore fails) + atomically restore bit 0 with PRIMASK
+    # done_rw: always restore bank 0; ONLY re-enable polling bit 0 if bank 0 restore succeeded!
     done_off = len(code)
     emit16(0x207F)              # movs r0, #0x7F
     emit16(0x2100)              # movs r1, #0
     code.extend(encode_thumb_bl(cur_va(), SENSOR_WRITE_VA))
     emit16(0x2800)              # cmp  r0, #0
-    emit16(0xD100)              # bne  +0 (skip movs r6, #0)
-    emit16(0x2600)              # movs r6, #0
+    b_bank0_fail = len(code); emit16(0xD000)
 
     emit32(0xF3EF, 0x8110)      # mrs  r1, primask
     emit16(0xB672)              # cpsid i
@@ -316,6 +315,7 @@ def build_0b86_handler(base_va: int) -> bytes:
     patch_c(b_bank_fail, 0xD000, done_off)
     patch_c(b_read, 0xD100, read_off)
     patch_b(b_done, done_off)
+    patch_c(b_bank0_fail, 0xD000, fail_off)
     patch_c(b_fail_exit, 0xD000, fail_off)
     patch_c(b_skip_upsert, 0xD100, ok_off)
     return bytes(code)
