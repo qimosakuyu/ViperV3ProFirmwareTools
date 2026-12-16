@@ -1,6 +1,12 @@
-# ViperFirmwareTools · 双模式离线差分补丁器
+# ViperFirmwareTools · 双模式离线差分补丁器与纯 Python 固件构造器
 
-面向 Razer Viper V3 Pro 的轻量、开源、原生 Win32 x64 差分补丁工具（零外部运行时依赖，内置中英文双语界面）。
+> **未实机测试免责声明 / Untested on Real Hardware Disclaimer (v1.16.00 & DeathAdder V3 v1.03.00)**
+>
+> 新增的纯 Python 构造脚本（Viper V3 Pro `v1.16.00_compress_persist` / `StockRollback v1.14.00_r3` 与 DeathAdder V3 有线版 `00B2` `v1.03.00_livehook` / `StockRollback v1.02.00_r1`）已完成 Capstone 静态反汇编、离线 Thumb-2 仿真与双轴 L3 红队审计（`49 PASS` + `141 PASS`，0 P0 / 0 P1），但**尚未在真实鼠标硬件上完成上机实测**。刷机务必使用有线直连、全程不断电，并提前保存对应原厂回滚包；刷写固件风险自担。
+>
+> The new pure-Python firmware builders (Viper V3 Pro `v1.16.00_compress_persist` / `StockRollback v1.14.00_r3` and DeathAdder V3 Wired `00B2` `v1.03.00_livehook` / `StockRollback v1.02.00_r1`) passed Capstone disassembly verification, offline Thumb-2 simulation, and independent L3 binary/ABI audit (`49 PASS` + `141 PASS`, 0 P0 / 0 P1), but have **NOT yet been tested on physical hardware**. Always flash over wired USB, keep power uninterrupted, and keep the stock rollback updater ready; flash at your own risk.
+
+面向 Razer Viper V3 Pro（及新增 DeathAdder V3 有线版 `00B2`）的轻量、开源、离线差分补丁与纯 Python 固件构造工具。
 
 本仓库和发布包**不包含任何雷蛇原厂二进制文件或固件镜像**。用户需自行准备官方原版 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`，由本工具在本地校验哈希后生成目标刷机包。
 
@@ -53,9 +59,28 @@
 .\verify.ps1 -Source <v1.14.00_r2.exe> -LivehookTarget <v1.15.09.exe> -RollbackTarget <StockRollback.exe> -BuildDir <build\tcc-xxxxxxxx> -Scratch <temp-dir>
 ```
 
+## 新增纯 Python 固件构造器（零原厂二进制，本地生成）
+
+以下脚本均仅使用 Python 3.8+ 标准库，在本地校验官方原版更新器 SHA-256 后生成目标刷机包（**本仓库绝不含任何雷蛇原厂二进制或固件 EXE**）：
+
+1. **Viper V3 Pro (`00C0/00C1`) `v1.16.00_compress_persist`**（`build_v11600.py`）
+   - 14 张传感器模式表无损压缩（`0x17788..0x1B3AA`：`15,394 B -> 4,376 B`，回收 `11,018 B` Flash，离线仿真 `1,917` 条操作零差异）；
+   - `0x2003FF00` 双魔数常驻覆盖表 + `POST_DISPATCH_VA` (`0x17B60`) 挂钩 `0x1B4DA`，`0B:86` 实时修改（含 `0D:48` Motion Sync）跨切 DPI / 切回报率 / 无线休眠唤醒不掉档；支持 `op=3 CLEAR`、`op=4 QUERY`；`Dev1/Flash1` 接收器零改动。
+   - 输入官方原版 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`（`80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332`）-> 期望输出 `ViperV3Pro_v1.16.00_compress_persist.exe`（`5,487,508 B`，SHA-256 `0cf5166752c18eef0882f8605d7eedb2c8499b9522d0ed7dda803acf5ba09f23`）。
+2. **Viper V3 Pro 原厂回滚包 `StockRollback_v1.14.00_r3`**（`build_v3p_rollback_r3.py`）
+   - `DevFWVer2 = 1.99.00`（可从 `v1.15.09` 或 `v1.16.00` 一键回滚至 100% 原厂 `v1.14.00`）；`Dev1/Dev2/Flash1` 逐字节无修改。
+   - 期望输出 `ViperV3Pro_StockRollback_v1.14.00_r3.exe`（`5,494,490 B`，SHA-256 `42b1573523c1417bbdf0cdf217d25acec16acc8cfb6419fc589ad497a92f2f23`）。
+3. **DeathAdder V3 有线版 (`00B2`) `v1.03.00_livehook`**（`build_dav3_v10300.py`）
+   - 20,000 FPS 三联解锁（`06:6D 8F->98`、`06:53 03->02` x2、`06:6E=0x80`）、`05:44=0x45` 核验、Motion Sync 默认关闭、原子 `cpsid i/cpsie i` `0B:86` 实时接口 + `0x04005F00` 持久覆盖表。
+   - 输入官方原版 `DeathAdderV3_00B2_FirmwareUpdater_v1.02.00_r1.exe` -> 期望输出 `DeathAdderV3_00B2_v1.03.00_livehook.exe`（`14,030,658 B`，SHA-256 `13608c6858e96628f39d95c68ab3743733bcfeb527535d6315f08cf5b9e077bb`）。
+4. **DeathAdder V3 有线版 (`00B2`) 原厂回滚包 `StockRollback_v1.02.00_r1`**（`build_dav3_rollback.py`）
+   - `DevFWVer = 1.09.00`，100% 原厂 `DevFWLine` 逐字节无修改。
+   - 期望输出 `DeathAdderV3_00B2_StockRollback_v1.02.00_r1.exe`（`14,030,316 B`，SHA-256 `622fc3bc4c77630735fe3f4ab7b4077c156552423429264bf1a69c78582cc2ca`）。
+
 ## 关联仓库 / Related Repository
 
-- **[ViperConfig](https://github.com/qimosakuyu/ViperConfig)**：配套的轻量离线 Windows x64 配置驱动工具（原厂固件开箱即用，刷入 `v1.15.09 livehook` 固件后可自动解锁实时传感器寄存器控制项）。
+- **[RazerConfig](https://github.com/qimosakuyu/RazerConfig)**：全系雷蛇鼠标通用轻量离线 Win32 x64 配置驱动（83+ 实机 PID + 未知 PID 自动探测，原厂固件开箱即用，搭配上述 livehook 固件自动解锁实时传感器寄存器控制项）。
+- **[ViperConfig](https://github.com/qimosakuyu/ViperConfig)**：早期 Viper V3 Pro 专用版归档仓库。
 
 ## 边界说明与许可
 
