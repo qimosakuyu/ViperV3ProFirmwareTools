@@ -2,7 +2,7 @@
 
 **仅适用于毒蝰 V3 Pro（RZ01-0512 / 00C0、00C1）。** 不适用于 Viper V3 HyperSpeed、Viper V4 或其他型号。
 
-[打开 v1.16.00 r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/releases/tag/v1.0.3#高级传感器逐档说明)
+[打开 v1.17.00-r3b 帧同步实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3b) · [打开 v1.16.00 r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/releases/tag/v1.0.3#高级传感器逐档说明)
 
 ## 毒蝰 V3 Pro 专属功能与取舍
 
@@ -40,3 +40,25 @@ py -3 -B .\apply_viper_patch.py ".\ViperV3Pro-00C0-00C1-v1.16.00-r4-patches.zip"
 `build_v11600.py` 构建 r4，`build_v3p_rollback_r3.py` 构建对应的旧版原厂载荷回退候选，`build_v11509.py` 保留作为旧版及共同解析依赖。本次拆仓未修改固件字节。
 
 已确认 **73 项离线检查通过**，包括 14 张表、1,920 次操作零差异；单机型合成脚本对 Livehook 和回退输出的 SHA-256 分别与原 r4 一致。这个仓库只发布自有工具和差分补丁，不分发厂商固件或合成更新器。
+
+## v1.17.00-r3b 鼠标端硬件帧同步实验版（1K / 2K / 4K + Opt-In 8K）
+
+在 `v1.16.00 r4` 基线上新增 `2,756 B` ARM Cortex-M4 Thumb-2 帧同步引擎（`framesync_v3p.c` / `framesync_v3p.ld` / `framesync_v3p.elf`），放入 T01..T04 零填充空洞（零等待 SRAM 镜像 `0x20022xxx`），通过 nRF52840 硬件 `GPIOTE CH0 + PPI CH8 + TIMER4` 实现零软件中断边沿捕获；**不改动 `Dev1` / `Flash1` 接收器、`RADIO` 或 `TIMER0..3`**。
+
+- **绿色安全默认**：上电默认关闭（完全等同 `v1.16.00 r4`），零运行时 Flash/UICR 写入；发送 `0B:86 op=0x10 flags=0x00` 立即关闭并按当前 DPI 模式恢复原厂 `07:42` 周期寄存器（`0x14` / `0x25` / `0x28`）。
+- **1K / 2K / 4K 自动与 Opt-In 8K**：`flags=0x05` 开启 1K/2K/4K 整数分频自动锁相（8K 默认旁路）；`flags=0x45` 显式开启 Opt-In 8K（16k FPS，仅在 500 us 宏槽的 Sub-slot 0/2 写 SPI，Sub-slot 1/3 零写入）。
+- **D=2 低 DPI 量化自激修复（r3b）**：自动识别 `<=4000 DPI` 的 `D=2` 分频表（2.50 us/step）并联动 `lock_win / trk_win / ojump_thr`。
+- **离线 L3 验证（尚未真机刷写实测）**：`test_v11700_framesync.py` 共 **24/24 项 Unicorn ARM Cortex-M4 机器码闭环与对抗仿真全部通过**（含 `±3000 ppm x 4` 初始相位共 32 角点、FPS 急停微调、50% 丢边保持、连续两次 `+45 us` 中断扰动、硬件 PPI 与软件 ISR 抖动对比）。
+
+本地直接用 Python 3.8+ 标准库生成（有 `arm-none-eabi-gcc` 时自动从 `framesync_v3p.c` 重编译，无 GCC 时自动使用随仓开源预编译的 `framesync_v3p.elf`）：
+
+```powershell
+py -3 -B .uild_v11700_framesync.py --official .\ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe
+py -3 -B .uild_rollback_v11400.py --official .\ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe
+```
+
+| 内容 | 字节 | SHA-256 |
+|---|---:|---|
+| 离线合成 `v1.17.00-r3b` 帧同步更新器 | 5,490,347 | `7088637a83c33cc0858114685a58fb8c6d350caea31b4ce47f9a6af4b41713f2` |
+| 内部 `Dev2` 鼠标固件载荷（`v1.17.00-r3b`） | 105,700 | `89b27703b92d473fef15b25309dc6ebe26f4d19873ea785f8549711d3630f5c4` |
+| 离线合成 `v1.14.00` 纯原厂载荷回退更新器 | 5,494,490 | `00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb` |
