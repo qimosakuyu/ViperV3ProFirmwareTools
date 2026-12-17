@@ -563,7 +563,7 @@ def main():
         rf_period = float(rate_code * 125)
         t_rf = 0.0
         t_sensor = float(init_phase)
-        errs, lks, bad_sub = [], [], 0
+        errs, lks, bad_sub, oj = [], [], 0, 0
         for step in range(steps):
             sub = step % 4
             b_us = subslots[sub] if rate_code == 1 else (90 if rate_code in (2, 4) else 340)
@@ -585,9 +585,9 @@ def main():
             if rate_code != 1 or sub in (0, 2):
                 errs.append(struct.unpack("<h", hh.mu.mem_read(FS_STATE_VA + 0x20, 2))[0])
                 lks.append(bool(hh.read_fs_flags() & FS_FLAG_LOCKED))
+                if hh.mu.mem_read(FS_STATE_VA + 0x13, 1)[0]:
+                    oj += 1
             t_rf += rf_period
-        _, r12 = hh.send_0b86(bytes([0x12]))
-        oj = struct.unpack_from("<H", r12, 8)[0]
         return errs, lks, oj, bad_sub
 
     # T20: Pitfall 3 Quantization Self-Excitation (4K D=2 & 8K D=2 across +-800 / +-3000 ppm)

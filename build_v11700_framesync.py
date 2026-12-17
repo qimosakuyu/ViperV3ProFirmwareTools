@@ -55,10 +55,14 @@ WRAPPER_V117_VA = 0x17B74
 WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 
 
-def compile_or_load_elf(elf_path: Path) -> tuple[dict[str, bytes], dict[str, int]]:
+EXPECTED_PRECOMPILED_ELF_SHA256 = "c34074ec25a584c8156ca446111cd7399072759906458e5e82f8616b84c4d02a"
+
+
+def compile_or_load_elf(elf_path: Path, allow_unverified_elf: bool = False) -> tuple[dict[str, bytes], dict[str, int]]:
     c_path = HERE / "framesync_v3p.c"
     ld_path = HERE / "framesync_v3p.ld"
     gcc = shutil.which("arm-none-eabi-gcc")
+    compiled_fresh = False
     if gcc and c_path.exists() and ld_path.exists():
         cmd = [
             gcc,
@@ -70,6 +74,7 @@ def compile_or_load_elf(elf_path: Path) -> tuple[dict[str, bytes], dict[str, int
             str(c_path), "-o", str(elf_path),
         ]
         subprocess.run(cmd, check=True)
+        compiled_fresh = True
     b15.require(
         elf_path.exists(),
         f"Missing compiled ELF: {elf_path} (install arm-none-eabi-gcc or keep framesync_v3p.elf alongside this script)",
@@ -77,6 +82,15 @@ def compile_or_load_elf(elf_path: Path) -> tuple[dict[str, bytes], dict[str, int
 
     # Parse ELF32 little-endian sections & symbol table directly (stdlib only)
     raw = elf_path.read_bytes()
+    if not compiled_fresh:
+        elf_sha = hashlib.sha256(raw).hexdigest()
+        if not allow_unverified_elf:
+            b15.require(
+                elf_sha == EXPECTED_PRECOMPILED_ELF_SHA256,
+                f"Precompiled ELF SHA-256 mismatch: {elf_sha} != {EXPECTED_PRECOMPILED_ELF_SHA256} "
+                f"(install arm-none-eabi-gcc or pass --allow-unverified-elf)",
+            )
+        print(f"[INFO] arm-none-eabi-gcc not found; using verified precompiled ELF ({elf_sha[:16]}...)")
     b15.require(raw[:4] == b"\x7fELF" and raw[4] == 1 and raw[5] == 1, "Invalid ELF32 LE")
     e_shoff, = struct.unpack_from("<I", raw, 32)
     e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", raw, 46)
@@ -229,19 +243,20 @@ def build_replay_and_inval_bridge(base_va: int, fs_inval_ram_va: int) -> bytes:
     return bytes(code)
 
 
-def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bool = False) -> dict:
+def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bool = False, allow_unverified_elf: bool = False) -> dict:
     if output_exe.exists() and not force:
         raise FileExistsError(f"Output already exists (use --force): {output_exe}")
+    b15.require(official_exe.resolve() != output_exe.resolve(), "Refusing to overwrite official.exe")
 
     # Step 1: Compile/load ARM Cortex-M4 Frame Sync payload
-    sections, symbols = compile_or_load_elf(elf_path)
+    sections, symbols = compile_or_load_elf(elf_path, allow_unverified_elf=allow_unverified_elf)
     fs_hook_ram_va = symbols["fs_post_burst_hook"] & ~1
     fs_cmd_ram_va = symbols["fs_cmd_handler"] & ~1
     b15.require(fs_hook_ram_va == 0x20022018, f"Unexpected fs_post_burst_hook VA: 0x{fs_hook_ram_va:08X}")
     b15.require(fs_cmd_ram_va == 0x20022478, f"Unexpected fs_cmd_handler VA: 0x{fs_cmd_ram_va:08X}")
 
     # Step 2: Build audited v1.16.00 base in a temp file, then apply v1.17.00 overlay
-    tmp_v116 = output_exe.with_suffix(".v116_base.tmp")
+    tmp_v116 = output_exe.with_name(f".{output_exe.name}.{os.getpid()}.v116_base.tmp")
     try:
         b16.build_v11600(official_exe, tmp_v116, force=True)
         base_exe = tmp_v116.read_bytes()
@@ -424,8 +439,9 @@ def main():
     ap.add_argument("--output", type=Path, default=HERE / "ViperV3Pro_v1.17.00_framesync_preview.exe")
     ap.add_argument("--elf", type=Path, default=HERE / "framesync_v3p.elf")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--allow-unverified-elf", action="store_true")
     args = ap.parse_args()
-    info = build_v11700(args.official, args.output, args.elf, force=args.force)
+    info = build_v11700(args.official, args.output, args.elf, force=args.force, allow_unverified_elf=args.allow_unverified_elf)
     for k, v in info.items():
         print(f"  {k}: {v}")
 

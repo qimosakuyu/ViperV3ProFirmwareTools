@@ -16,12 +16,15 @@ import hashlib
 import io
 import os
 import struct
+import sys
 import zipfile
 from pathlib import Path
 
-import build_v11509 as b15
-
 HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+import build_v11509 as b15
 
 
 def build_stock_rollback(official_exe: Path, output_exe: Path, force: bool = False) -> dict:
@@ -30,6 +33,10 @@ def build_stock_rollback(official_exe: Path, output_exe: Path, force: bool = Fal
     b15.require(official_exe.resolve() != output_exe.resolve(), "Refusing to overwrite official.exe")
 
     raw = official_exe.read_bytes()
+    b15.require(
+        hashlib.sha256(raw).hexdigest() == b15.EXPECTED_OFFICIAL_EXE_SHA256,
+        f"Official EXE SHA-256 mismatch: {hashlib.sha256(raw).hexdigest()}",
+    )
     sfx_prefix = raw[:b15.ZIP_START_OFFSET]
     old_zip = zipfile.ZipFile(io.BytesIO(raw[b15.ZIP_START_OFFSET:]), "r")
     res_bytes = old_zip.read("DeviceUpdater.resources")
@@ -38,6 +45,10 @@ def build_stock_rollback(official_exe: Path, output_exe: Path, force: bool = Fal
     # Record official hashes of all 3 firmware payloads
     _, off_dev1, _, _ = b15.decode_ihex_entries(entries, "Dev1FWLine")
     _, off_dev2, _, _ = b15.decode_ihex_entries(entries, "Dev2FWLine")
+    b15.require(
+        hashlib.sha256(off_dev2).hexdigest() == b15.EXPECTED_DEV2_SHA256,
+        f"Official Dev2 SHA-256 mismatch: {hashlib.sha256(off_dev2).hexdigest()}",
+    )
     _, off_fl1, _, _ = b15.decode_ihex_entries(entries, "Flash1FWLine")
 
     res_mut = bytearray(res_bytes)
