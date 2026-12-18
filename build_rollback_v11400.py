@@ -64,6 +64,7 @@ def build_stock_rollback(official_exe: Path, output_exe: Path, force: bool = Fal
         for info in old_zip.infolist():
             data = bytes(res_mut) if info.filename == "DeviceUpdater.resources" else old_zip.read(info.filename)
             zi = zipfile.ZipInfo(filename=info.filename, date_time=info.date_time)
+            zi.create_system = 3
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr
             nz.writestr(zi, data, compress_type=info.compress_type)

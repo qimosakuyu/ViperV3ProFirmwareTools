@@ -1,0 +1,46 @@
+# Viper V3 Pro v1.17.00-r3c · 硬件帧同步预发布版
+
+非官方，供离线研究。设备固件版本仍显示 1.17.00，文件身份以 SHA-256 为准。本目录包含源码、链接脚本、两个独立工具链的 ELF 和离线测试，不含厂商升级器或合成程序。MIT 仅覆盖本项目有权授权的代码，不授予厂商固件或商标权利。勿运行生成的更新器；离线验证不包含实物刷写、无线时序、功耗与降级。
+
+## 在新目录中构建和回归
+
+自备合法取得的原版 v1.14.00_r2 输入，复制到当前目录命名为 official.exe。使用 Python 3.12、Unicorn 2.1.4，不用 -O。构建脚本仅需 Python 标准库。Arm GNU Toolchain 12.2.Rel1 和 14.2.Rel1 分别解压，确保当前进程 PATH 首项为所选工具链 bin。每个工具链在全新目录单独执行，不共用已有输出。
+
+    arm-none-eabi-gcc -dumpfullversion
+    python -B build_v11700_framesync.py
+    python -B build_rollback_v11400.py
+    python -B test_v11700_framesync.py --release
+
+运行 T1–T40 需要同目录的 official.exe 及上述两个默认文件名的输出。T41 将当前工具链现场编出的完整 ELF 与该版本对应的已校验快照逐字节比对，并核对实际测试固件内的四段机器码。--release 仅为本地严格测试开关，不做联网发布。缺 GCC 时 T41 记为 SKIP，严格模式返回非零。使用不受支持的编译器必须显式改选已验证的预编译路径，不能在源码构建失败后自动伪装成成功。
+
+## 无 GCC 构建
+
+从下列两条中选一条，在无 ARM GCC 的新目录中运行，然后同样运行回滚构建与不带 --release 的测试。无 GCC 时普通默认构建选择 12.2.1 参考版本。预编译路径检查 C、LD、ELF 和版本文件名；源码发生变化后需先重编并重新审定参考值。
+
+    python -B build_v11700_framesync.py --precompiled
+    python -B build_v11700_framesync.py --precompiled --elf framesync_v3p-gcc14.elf
+
+不同编译器生成不同指令与布局。不得跨版本混用参考 ELF，或仅以版本字符串相同判定固件相同。严禁扩大 SRAM 槽位。以下为复现目标，不替代本机验证。
+
+|ARM GCC|参考文件|hot / cmd / spi / pll (B)|总计|
+|---|---|---|---|
+|12.2.1|framesync_v3p.elf|832 / 788 / 812 / 808|3240|
+|14.2.1|framesync_v3p-gcc14.elf|828 / 794 / 812 / 804|3238|
+|各上限|固定链接布局|832 / 800 / 812 / 810|3254|
+
+## 行为要求
+
+冷启动关闭，1/2/4K 自动，8K 仅显式授权。提前量参考读取起点；配置范围 6..60 μs，有效目标受帧周期减 12 μs 的上限约束。0x80 表示待恢复，不能当成操作完成。STOPPED 不来时保持隔离，运动输出可能持续中断。20 ms 丢边窗口按有效评估拍计数，8K 每个 500 μs 宏槽只计第 0 和 2 子槽。禁止用内部锁定位替代外部时序测量。
+
+T38 分开模拟切有线、仅 RF 停用、两者同时发生，覆盖两种 8K 模式、13 个时点，共 78 组，检查捕获外设和原厂周期是否恢复。T39 验证延迟关闭与清故障，T40 验证 CRLF 换行兼容。T41 比较本地编译结果，预编译路径不能替代它。
+
+## SHA-256 对照
+
+下表包含自备输入及本地生成文件的校验值，不代表这些程序随包分发。
+
+    official.exe  80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332
+    framesync_v3p.elf  6b3ba4043aab369b98bc76ad50ade1434e3d1bc2be1fef321ac5d2d67f738be6
+    framesync_v3p-gcc14.elf  accdaa487806fb302fb908d1d93570d14861b10c1ce260bfbedd734841983576
+    12.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  54e685ea72560d087c835af7238a0476f054fec48bc241f47c789648aaa59437
+    14.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  4d967971e3c2f445e98d98b4cf485dd76780d97aab56f79a446dd3b34b709b92
+    ViperV3Pro_Official_Stock_v1.14.00_Rollback.exe  00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb

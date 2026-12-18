@@ -10,11 +10,13 @@ SECTIONS
 {
     .text.hot : ALIGN(4)
     {
+        KEEP(*(.text.hot.entry))
         KEEP(*(.text.hot))
     } > SLOT_T01
 
     .text.cmd : ALIGN(4)
     {
+        KEEP(*(.text.cmd.entry))
         KEEP(*(.text.cmd))
     } > SLOT_T02
 

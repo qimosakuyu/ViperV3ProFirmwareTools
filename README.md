@@ -2,66 +2,31 @@
 
 > **高风险实验性固件工具 · 独立非官方项目 / High-Risk Experimental Firmware Tool · Unofficial Independent Project**
 >
-> 本项目为独立社区开源研究工具，**与 Razer Inc.（雷蛇）及任何硬件厂商无任何隶属、授权或背书关系**。本仓库**不分发**任何厂商专有固件或合成更新器，仅提供原创开源源码、构建脚本与差分工具；部分实验版本（如 `v1.17.00-r3b`、`v1.16.00 r4`）**尚未完成真机刷写验收**。刷写非官方修改固件存在**设备永久变砖、失去官方保修/RMA 资格、电池或无线异常及无法降级恢复**等不可逆风险，且可能违反游戏反作弊或电竞赛事规则。**本软件按“现状”（AS IS）提供，不附带任何明示或默示担保；使用前请务必完整阅读文末[《法律与免责声明》](#法律与免责声明--legal--liability-disclaimer)，一切后果由使用者自行承担。**
+> 本项目为独立社区开源研究工具，**与 Razer Inc.（雷蛇）及任何硬件厂商无任何隶属、授权或背书关系**。本仓库**不分发**任何厂商专有固件或合成更新器，仅提供原创开源源码、构建脚本与差分工具；部分实验版本（如 `v1.17.00-r3c`、`v1.16.00 r4`）**尚未完成真机刷写验收**。刷写非官方修改固件存在**设备永久变砖、失去官方保修/RMA 资格、电池或无线异常及无法降级恢复**等不可逆风险，且可能违反游戏反作弊或电竞赛事规则。**本软件按“现状”（AS IS）提供，不附带任何明示或默示担保；使用前请务必完整阅读文末[《法律与免责声明》](#法律与免责声明--legal--liability-disclaimer)，一切后果由使用者自行承担。**
 >
-> This is an independent, unofficial open-source research project **not affiliated with, authorized, sponsored, or endorsed by Razer Inc. or any hardware vendor**. This repository **does not distribute** proprietary vendor firmware or patched updaters—only original open-source code, build scripts, and patch tooling. Experimental builds (including `v1.17.00-r3b` and `v1.16.00 r4`) **have not completed physical hardware flashing validation**. Flashing modified firmware carries irreversible risks of **permanent bricking, voided warranty/RMA, hardware/battery/RF malfunction, and failed rollback**, and may violate game anti-cheat or tournament rules. **PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND; READ THE FULL [LEGAL & LIABILITY DISCLAIMER](#法律与免责声明--legal--liability-disclaimer) BEFORE USE. YOU ASSUME ALL RISK.**
+> This is an independent, unofficial open-source research project **not affiliated with, authorized, sponsored, or endorsed by Razer Inc. or any hardware vendor**. This repository **does not distribute** proprietary vendor firmware or patched updaters—only original open-source code, build scripts, and patch tooling. Experimental builds (including `v1.17.00-r3c` and `v1.16.00 r4`) **have not completed physical hardware flashing validation**. Flashing modified firmware carries irreversible risks of **permanent bricking, voided warranty/RMA, hardware/battery/RF malfunction, and failed rollback**, and may violate game anti-cheat or tournament rules. **PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND; READ THE FULL [LEGAL & LIABILITY DISCLAIMER](#法律与免责声明--legal--liability-disclaimer) BEFORE USE. YOU ASSUME ALL RISK.**
 
 **仅适用于毒蝰 V3 Pro（RZ01-0512 / 00C0、00C1）。** 不适用于 Viper V3 HyperSpeed、Viper V4 或其他型号。
 
-[打开 v1.17.00-r3b 帧同步实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3b) · [打开 v1.16.00 r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/releases/tag/v1.0.3#高级传感器逐档说明)
+[打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00 r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/tree/v1.0.5#高级传感器逐档说明)
 
-## v1.17.00-r3b 硬件帧同步实验版（1K / 2K / 4K + Opt-In 8K）
+## v1.17.00-r3c · 硬件帧同步实验版 / Experimental Frame Sync
 
-### 什么是硬件帧同步？解决什么痛点？
+目标是让传感器的运动采样尽量靠近无线取数时刻。固件让 nRF52840 的 GPIOTE、PPI 和 TIMER4 记录运动边沿，用无线读取**开始时刻**作参考，微调传感器的帧周期。默认目标是提前 18 µs，**不是实测延迟或性能提升**。实际提前量、运行功耗和无线稳定性仍需硬件测量。
 
-普通无线鼠标里，**传感器内部采帧时钟**（Focus Pro 35K）和 **MCU 无线发包时钟**（nRF52840 的 1K / 2K / 4K / 8K 轮询节拍）是各自独立跑的，两颗晶振之间存在几百到几千 ppm 的频差：
+- **冷启动关闭。** 通过 [RazerConfig 的帧同步页](https://github.com/qimosakuyu/RazerConfig/releases/tag/v1.0.5)主动开启。常规模式覆盖 1K、2K、4K；8K 另外勾选。8K 无线运行时，仅在每个 500 µs 宏槽的第 0、2 子槽评估同步，写入另受安全窗口限制。
+- **按传感器模式选择步进。** 分开处理 D=1 和 D=2，避免在低 DPI 档位套用另一种步进。丢边达到阈值后冻结积分，连续收到 4 个有效边沿后退出保持。
+- **切有线或 RF 停用时退出跟踪。** 请求关闭后恢复当前模式的原厂周期；遇到总线忙或不安全窗口会延后。遥测 bit 7 表示仍待恢复，不能当成关闭完成。连续 3 次 SPI 故障会锁存；若 DMA 停止未确认，隔离可能持续，运动读取也可能中断。
+- 帧同步参数不写入运行时 Flash。此设计不等于刷写无风险。回滚文件能离线构建，不代表实体设备一定可以降级。
+- 接口 0B:86：0x10 配置、0x11 读取遥测、0x12 清统计。清统计不等于清除故障锁存。修改帧率预设前先确认帧同步关闭且不处于待恢复或故障状态。
 
-- **拍频抖动（Beat-Frequency / Aliasing Jitter）**：两个不同步的节拍会持续“滑移”，导致无线发包抓取到的运动数据有时刚出炉（延迟极低），有时已经陈旧了整整一帧（延迟飙升），在高速甩枪和微调时表现为周期性的微卡顿或手感飘忽。
-- **与传统 Motion Sync 的区别**：传统 Motion Sync 往往依赖软件等待或额外缓冲，容易引入最高半帧到一帧的固定延迟；**硬件帧同步（Hardware Frame Sync）**直接用硬件外设捕获传感器真实出帧边沿，反过来闭环微调传感器的帧周期寄存器，让传感器“踩着无线发包的鼓点”提前刚好一截出帧，既消掉拍频抖动，又不引入额外缓冲延迟。
+### 离线验证与构建
 
-### 毒蝰 V3 Pro 上的硬件实现原理
+[中文构建说明、内存布局与逐版本 SHA-256](README_ZH.md) · [上一版 r3b](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3b)
 
-`v1.17.00-r3b` 在 `v1.16.00 r4` 的 14 表无损压缩与常驻覆盖基线上，将 `2,756 B` ARM Cortex-M4 Thumb-2 帧同步引擎（`framesync_v3p.c` / `framesync_v3p.ld` / `framesync_v3p.elf`）放入 T01..T04 零填充空洞（零等待 SRAM 镜像 `0x20022xxx`），全程**零改动 `Dev1` / `Flash1` 接收器、`RADIO` 或 `TIMER0..3`**：
+自备原版 v1.14.00_r2 输入，不要运行生成的更新器。支持 Arm GCC 12.2.1 和 14.2.1，分别固定完整 ELF。两套工具链的产物不同。无 ARM GCC 时可校验预编译文件，但第 41 项本地重编验证会被标为跳过。仓库根目录的 release-checksums.json、旧版差分工具和 GUI 属于以前版本，不是 r3c 的构建入口。
 
-1. **零中断硬件捕获（GPIOTE + PPI + TIMER4）**：直接把传感器 `MOTION` 引脚的硬件边沿接到 nRF52840 的 `GPIOTE CH0 -> PPI CH8 -> TIMER4.TASKS_CAPTURE`，完全由硬件外设锁存微秒级时间戳，**零软件 GPIO 中断延迟**，彻底规避软件 ISR 抖动导致的锁相崩溃。
-2. **闭环微调传感器帧周期（寄存器 `07:42`）**：在 `SWI5_EGU5` 读完 `motion_burst_poll()` 之后介入（不碰按键、滚轮打包和 16 位位移饱和路径），对比“传感器真实出帧时刻”与“无线取数目标提前量（默认 18 us）”，通过双阶段锁相环（PLL）微调 Focus Pro 35K 的帧周期寄存器 `07:42`（高 DPI 档 `D=1` 步进 `1.25 us`；`<=4000 DPI` 档 `D=2` 步进 `2.50 us`）。
-3. **全回报率整数分频与 Opt-In 8K 策略**：
-   - **1K（1000 us）**：自动锁相 `4k FPS`（每无线周期 4 帧，整数分频无分数拍频）；
-   - **2K（500 us）**：自动锁相 `8k FPS`（每无线周期 4 帧）；
-   - **4K（250 us）**：自动锁相 `20k FPS`（每无线周期 5 帧）；
-   - **8K（125 us，Opt-In 显式开启）**：自动锁相 `16k FPS`（`62.5 us`/帧，每无线周期 2 帧）。因为 8K 模式下 `TIMER0` 以 `500 us` 宏槽连续发 4 包射频，引擎只在宽裕的 **Sub-slot 0 和 Sub-slot 2** 执行约 `24 us` 的 SPI 写周期操作，**Sub-slot 1 和 Sub-slot 3 零 SPI 写入**，完全避开射频紧耦合窗口。
-4. **低 DPI（`<=4000 DPI`）`D=2` 量化自激防护（r3b 修复）**：自动读取当前传感器模式表 `0x2000020A`，识别 `<=4000 DPI` 下的 `D=2` 分频（单步 `2.50 us`，4K 下 5 帧跳变 `12.50 us`），自动放宽并联动 `lock_win / trk_win / ojump_thr`，彻底消除低 DPI 档位量化自激掉锁。
-5. **丢边保持与静置冻结**：急停或无运动边沿时保持相位积分器不清零，连续静止 20 ms 进入静置保持，停止无意义抖动写 SPI；唤醒或切档时自动重装硬件捕获与标称周期。
-
-### 绿色安全设计与诚实边界
-
-- **上电默认关闭（绿色无感）**：刷完固件后冷启动默认关闭帧同步，行为与 `v1.16.00 r4` 100% 一致；全程**零运行时 Flash / UICR 写入**，不修改原厂传感器模式表。
-- **随时关闭并恢复原厂寄存器**：发送关闭指令立即停用并按当前 DPI 模式自动恢复原厂 `07:42` 寄存器（`0x14` / `0x25` / `0x28`），重复关闭零 SPI 写入。
-- **诚实边界说明**：
-  - 当前实现为**鼠标端传感器-到-无线节拍硬件帧同步**，保留接收器 `Dev1` / `Flash1` 原厂载荷零改动（不包含接收器 LPC5528 USB SOF 端到端锁相）。
-  - 已通过 **24/24 项 Unicorn ARM Cortex-M4 机器码闭环与红队对抗仿真**（含 `±3000 ppm x 4` 初始相位共 32 角点全部 100.0% 锁定、FPS 急停微调、50% 丢边保持、连续两次 `+45 us` 中断扰动 0 拍恢复、硬件 PPI vs 软件 ISR 抖动边界对比），**尚未完成真实鼠标硬件刷写实测**。
-
-### `0B:86` 实时控制与遥测指令
-
-- **开启 1K / 2K / 4K 自动帧同步（8K 默认旁路）**：`0B:86 op=0x10 flags=0x05`（目标提前量默认 `18 us`，支持自定义 `p_span`）
-- **显式开启 Opt-In 8K + 全回报率自动帧同步**：`0B:86 op=0x10 flags=0x45`
-- **立即关闭并恢复原厂 `07:42` 周期寄存器**：`0B:86 op=0x10 flags=0x00`
-- **读取实时锁相遥测 / 重置统计计数**：`0B:86 op=0x11`（返回锁定标志、当前 `P` 值、相位误差等）/ `0B:86 op=0x12`
-
-### v1.17.00-r3b 本地离线生成与校验指纹
-
-仅需 Python 3.8+ 标准库（有 `arm-none-eabi-gcc` 时自动从 `framesync_v3p.c` 重编译，无 GCC 时自动使用随仓开源预编译的 `framesync_v3p.elf`）：
-
-```powershell
-py -3 -B .\build_v11700_framesync.py --official .\ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe
-py -3 -B .\build_rollback_v11400.py --official .\ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe
-```
-
-| 内容 | 字节 | SHA-256 |
-|---|---:|---|
-| 离线合成 `v1.17.00-r3b` 帧同步更新器 | 5,490,347 | `7088637a83c33cc0858114685a58fb8c6d350caea31b4ce47f9a6af4b41713f2` |
-| 内部 `Dev2` 鼠标固件载荷（`v1.17.00-r3b`） | 105,700 | `89b27703b92d473fef15b25309dc6ebe26f4d19873ea785f8549711d3630f5c4` |
-| 离线合成 `v1.14.00` 纯原厂载荷回退更新器 | 5,494,490 | `00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb` |
+**English:** Frame Sync is experimental, off at boot and separately opt-in at 8K. It targets an 18 µs lead relative to the start of a wireless read; this is not a measured latency reduction. The default and GCC 14 ELFs are distinct. Use a fresh copy per toolchain, Python 3.12, Unicorn 2.1.4 and your own original v1.14.00_r2 updater named official.exe. Follow the commands in [the build guide](README_ZH.md). The strict local test requires Arm GCC 12.2.1 or 14.2.1. No physical flashing, rollback, RF or battery validation was performed. Do not run the generated updaters.
 
 ## v1.16.00 r4 毒蝰 V3 Pro 专属功能与取舍
 
@@ -73,7 +38,7 @@ py -3 -B .\build_rollback_v11400.py --official .\ViperV3Pro_00C100C0_FirmwareUpd
 | 落地平滑、静止死区与高 DPI 平滑 | 在读回支持时分别比较落垫响应、微动门槛与高 DPI 滤波 | 滤波越轻更可能暴露抖动；不要把档位标签当作实测延迟。 |
 | 保留接收器原厂载荷 | 变更集中在鼠标 Dev2；Dev1 / Flash1 与官方输入载荷一致 | 不升级或改写无线协议，不增加接收器帧同步。连接、低电和灯效能力由原设备决定。 |
 
-**以上表格对应 `v1.16.00 r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3b`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
+**以上表格对应 `v1.16.00 r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
 
 > 炼狱蝰蛇 V3 有线版已移至[独立仓库](https://github.com/qimosakuyu/DeathAdderV3WiredFirmwareTools)。
 
@@ -96,9 +61,9 @@ py -3 -B .\apply_viper_patch.py ".\ViperV3Pro-00C0-00C1-v1.16.00-r4-patches.zip"
 
 ## 源码与复现
 
-`build_v11700_framesync.py` + `framesync_v3p.c` 构建 `v1.17.00-r3b` 硬件帧同步版，`build_rollback_v11400.py` 构建对应的原厂 `v1.14.00` 载荷回退包；`build_v11600.py` 构建 r4，`build_v3p_rollback_r3.py` 构建对应的旧版原厂载荷回退候选，`build_v11509.py` 保留作为旧版及共同解析依赖。
+`build_v11700_framesync.py` + `framesync_v3p.c` 构建 `v1.17.00-r3c` 硬件帧同步版，`build_rollback_v11400.py` 构建对应的原厂 `v1.14.00` 载荷回退包；`build_v11600.py` 构建 r4，`build_v3p_rollback_r3.py` 构建对应的旧版原厂载荷回退候选，`build_v11509.py` 保留作为旧版及共同解析依赖。
 
-已确认 **73 项 r4 离线检查 + 24 项 r3b Unicorn 机器码闭环与对抗检查全部通过**，包括 14 张表、1,920 次操作零差异。这个仓库只发布自有工具、开源源码和差分补丁，不分发厂商固件或合成更新器。
+本仓库不分发厂商输入或合成更新器。预发布版适用于离线研究，不是经过实机验收的稳定固件。
 
 ## 法律与免责声明 / Legal & Liability Disclaimer
 

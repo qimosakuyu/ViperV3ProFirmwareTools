@@ -1,15 +1,15 @@
-"""Reproducible L3 builder for Razer Viper V3 Pro v1.17.00 (4K-and-below Frame Sync Preview).
+"""Reproducible L3 builder for Razer Viper V3 Pro v1.17.00 (r3c experimental: 1K–4K + opt-in 8K).
 
 Builds directly on the audited v1.16.00-r4 baseline (14-table lossless compression,
 persistent override engine, 0B:86 op=1..4, 20K/MotionSync OFF/BUSY guard) and adds:
-  - 4K / 2K / 1K Frame Sync engine compiled from framesync_v3p.c (ARM Cortex-M4 Thumb-2)
+  - 8K (opt-in) / 4K / 2K / 1K Frame Sync engine compiled from framesync_v3p.c (ARM Cortex-M4 Thumb-2)
     placed into verified zero-filled gaps in T01..T04 (zero-wait SRAM mirror 0x20022xxx):
       * .text.hot -> F:0x17CF0 / R:0x20022018 (fs_post_burst_hook)
       * .text.cmd -> F:0x18150 / R:0x20022478 (fs_cmd_handler)
-      * .text.spi -> F:0x18590 / R:0x200228B8 (fs_spi_wr2_locked, fs_write_p_atomic, fs_hw_arm, fs_init_defaults)
+      * .text.spi -> F:0x18590 / R:0x200228B8 (fs_spi_wr2_locked, fs_write_p_atomic, fs_hw_arm)
       * .text.pll -> F:0x189DC / R:0x20022D04 (fs_step_pll)
-  - Zero-overhead SWI5_EGU5 post-burst hook at F:0x17710 / R:0x20021A38:
-      bl 0x2002C3C8 -> bl 0x20022018 (runs unmodified stock motion_burst_poll() first)
+  - SWI5_EGU5 burst hook at F:0x17710 / R:0x20021A38:
+      bl 0x2002C3C8 -> bl 0x20022018 (timestamp at burst start; unconfirmed Bank 0 isolates stock reads)
   - Backward-compatible 0B:86 extension (op=0x10 FS_SET_CONFIG, 0x11 FS_GET_TELEMETRY,
     0x12 FS_RESET_TELEMETRY); SAFE DEFAULT = OFF on cold boot.
   - Zero changes to Dev1 (LPC5528), Flash1 (Dongle nRF52840), RADIO, or TIMER0..3.
@@ -23,6 +23,7 @@ import re
 import shutil
 import struct
 import subprocess
+import tempfile
 import sys
 import zipfile
 from pathlib import Path
@@ -55,42 +56,60 @@ WRAPPER_V117_VA = 0x17B74
 WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 
 
-EXPECTED_PRECOMPILED_ELF_SHA256 = "c34074ec25a584c8156ca446111cd7399072759906458e5e82f8616b84c4d02a"
+# Default offline artifact is the 12.2.1 build. Distinct backends are not
+# expected to emit identical code; each must reproduce its own frozen image.
+REFERENCE_ELFS = {
+    "12.2.1": ("framesync_v3p.elf", "6b3ba4043aab369b98bc76ad50ade1434e3d1bc2be1fef321ac5d2d67f738be6"),
+    "14.2.1": ("framesync_v3p-gcc14.elf", "accdaa487806fb302fb908d1d93570d14861b10c1ce260bfbedd734841983576"),
+}
+SOURCE_DIGESTS = {"framesync_v3p.c": "54436bee18fd9091b2acf94628a751a94b2cfdf26df13c42af522ba409cba207", "framesync_v3p.ld": "c31d44571ebf931be0908cfcc314430597e32b2aa6b4678e2232e3361e2d5fbe"}
+EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["12.2.1"][1]
 
 
-def compile_or_load_elf(elf_path: Path, allow_unverified_elf: bool = False) -> tuple[dict[str, bytes], dict[str, int]]:
-    c_path = HERE / "framesync_v3p.c"
-    ld_path = HERE / "framesync_v3p.ld"
-    gcc = shutil.which("arm-none-eabi-gcc")
-    compiled_fresh = False
-    if gcc and c_path.exists() and ld_path.exists():
-        cmd = [
-            gcc,
-            "-mcpu=cortex-m4", "-mthumb", "-Os",
-            "-ffreestanding", "-fno-builtin",
-            "-Wall", "-Wextra", "-Werror",
-            "-T", str(ld_path), "-nostdlib",
-            "-Wl,--gc-sections",
-            str(c_path), "-o", str(elf_path),
-        ]
-        subprocess.run(cmd, check=True)
-        compiled_fresh = True
-    b15.require(
-        elf_path.exists(),
-        f"Missing compiled ELF: {elf_path} (install arm-none-eabi-gcc or keep framesync_v3p.elf alongside this script)",
-    )
+def compiler_version(gcc: str) -> str:
+    version = subprocess.check_output([gcc, "-dumpfullversion"], text=True).strip()
+    b15.require(version in REFERENCE_ELFS, f"Unsupported ARM GCC {version}; use 12.2.1, 14.2.1 or --precompiled")
+    return version
 
-    # Parse ELF32 little-endian sections & symbol table directly (stdlib only)
-    raw = elf_path.read_bytes()
-    if not compiled_fresh:
-        elf_sha = hashlib.sha256(raw).hexdigest()
-        if not allow_unverified_elf:
-            b15.require(
-                elf_sha == EXPECTED_PRECOMPILED_ELF_SHA256,
-                f"Precompiled ELF SHA-256 mismatch: {elf_sha} != {EXPECTED_PRECOMPILED_ELF_SHA256} "
-                f"(install arm-none-eabi-gcc or pass --allow-unverified-elf)",
-            )
-        print(f"[INFO] arm-none-eabi-gcc not found; using verified precompiled ELF ({elf_sha[:16]}...)")
+
+def fresh_elf(gcc: str) -> bytes:
+    version = compiler_version(gcc)
+    with tempfile.TemporaryDirectory() as tmp:
+        built = Path(tmp) / "framesync_v3p.elf"
+        subprocess.run([
+            gcc, "-mcpu=cortex-m4", "-mthumb", "-Oz", "-fno-ipa-cp", "-fno-caller-saves",
+            "-ffreestanding", "-fno-builtin", "-Wall", "-Wextra", "-Werror",
+            "-T", str(HERE / "framesync_v3p.ld"), "-nostdlib",
+            "-Wl,--gc-sections,-z,max-page-size=4096",
+            str(HERE / "framesync_v3p.c"), "-o", str(built),
+        ], check=True)
+        raw = built.read_bytes()
+    print(f"[INFO] fresh GCC {version}: SHA-256={hashlib.sha256(raw).hexdigest()}")
+    return raw
+
+
+def checked_elf(path: Path) -> bytes:
+    b15.require(path.is_file(), f"Missing compiled ELF: {path}")
+    raw = path.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    match = [(v, name) for v, (name, h) in REFERENCE_ELFS.items() if h == digest]
+    b15.require(len(match) == 1, f"Precompiled ELF SHA-256 mismatch: {digest}")
+    version, expected_name = match[0]
+    b15.require(path.name == expected_name, f"ELF variant mismatch: expected {expected_name}")
+    for name, expected in SOURCE_DIGESTS.items():
+        source = HERE / name
+        b15.require(source.is_file() and hashlib.sha256(source.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == expected,
+                    f"Source/ELF snapshot mismatch: {name}; rebuild with Arm GCC")
+    print(f"[INFO] verified precompiled GCC {version}: SHA-256={digest}")
+    return raw
+
+
+def compile_or_load_elf(elf_path: Path, precompiled: bool = False) -> tuple[dict[str, bytes], dict[str, int]]:
+    gcc = None if precompiled else shutil.which("arm-none-eabi-gcc")
+    return parse_elf(fresh_elf(gcc) if gcc else checked_elf(elf_path))
+
+
+def parse_elf(raw: bytes) -> tuple[dict[str, bytes], dict[str, int]]:
     b15.require(raw[:4] == b"\x7fELF" and raw[4] == 1 and raw[5] == 1, "Invalid ELF32 LE")
     e_shoff, = struct.unpack_from("<I", raw, 32)
     e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", raw, 46)
@@ -243,13 +262,13 @@ def build_replay_and_inval_bridge(base_va: int, fs_inval_ram_va: int) -> bytes:
     return bytes(code)
 
 
-def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bool = False, allow_unverified_elf: bool = False) -> dict:
+def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bool = False, precompiled: bool = False) -> dict:
     if output_exe.exists() and not force:
         raise FileExistsError(f"Output already exists (use --force): {output_exe}")
     b15.require(official_exe.resolve() != output_exe.resolve(), "Refusing to overwrite official.exe")
 
     # Step 1: Compile/load ARM Cortex-M4 Frame Sync payload
-    sections, symbols = compile_or_load_elf(elf_path, allow_unverified_elf=allow_unverified_elf)
+    sections, symbols = compile_or_load_elf(elf_path, precompiled=precompiled)
     fs_hook_ram_va = symbols["fs_post_burst_hook"] & ~1
     fs_cmd_ram_va = symbols["fs_cmd_handler"] & ~1
     b15.require(fs_hook_ram_va == 0x20022018, f"Unexpected fs_post_burst_hook VA: 0x{fs_hook_ram_va:08X}")
@@ -374,6 +393,7 @@ def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bo
         for info in old_zip.infolist():
             data = bytes(res_mut) if info.filename == "DeviceUpdater.resources" else old_zip.read(info.filename)
             zi = zipfile.ZipInfo(filename=info.filename, date_time=info.date_time)
+            zi.create_system = 3
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr
             nz.writestr(zi, data, compress_type=info.compress_type)
@@ -439,9 +459,9 @@ def main():
     ap.add_argument("--output", type=Path, default=HERE / "ViperV3Pro_v1.17.00_framesync_preview.exe")
     ap.add_argument("--elf", type=Path, default=HERE / "framesync_v3p.elf")
     ap.add_argument("--force", action="store_true")
-    ap.add_argument("--allow-unverified-elf", action="store_true")
+    ap.add_argument("--precompiled", action="store_true")
     args = ap.parse_args()
-    info = build_v11700(args.official, args.output, args.elf, force=args.force, allow_unverified_elf=args.allow_unverified_elf)
+    info = build_v11700(args.official, args.output, args.elf, force=args.force, precompiled=args.precompiled)
     for k, v in info.items():
         print(f"  {k}: {v}")
 
