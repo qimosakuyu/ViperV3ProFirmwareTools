@@ -1,5 +1,5 @@
-# ViperFirmwareTools 毒蝰 V3 Pro 固件解放与帧同步工具箱
-> ViperFirmwareTools — Razer Viper V3 Pro Firmware Unlock & Frame Sync Toolkit
+# ViperV3ProFirmwareTools 毒蝰 V3 Pro 固件解放与帧同步工具箱
+> ViperV3ProFirmwareTools — Razer Viper V3 Pro Firmware Unlock & Frame Sync Toolkit
 
 ## 1. 仓库定位与硬件范围 / Overview & Hardware Scope
 
@@ -72,13 +72,13 @@
 2. 刷写前请关闭雷云（Razer Synapse）和所有鼠标控制软件，确保鼠标与接收器电量充足且直连主板 USB 口（不要经过不稳定拓展坞）。
 3. 如自行决定进行实机测试，请先本地生成并保留官方回滚包；刷写过程中切勿拔线或断电。
 4. 配合配套轻量驱动（https://github.com/qimosakuyu/RazerConfig）即可调节解锁的底层寄存器功能。
-5. **官方回滚包说明**：`build_v3p_rollback_r3.py` 生成的回滚包保留 100% 未修改的官方 `v1.14.00` 代码段（仅将比较版本号字段改为 `1.99.00` 以通过官方刷写器版本校验），**但目前尚未经实机刷写与实机回滚验证**（`physical_confirmation: false`），请勿将其视为无风险或已验证的回滚方案。
+5. **官方回滚包说明**：`v1.17.00-r3c` 使用 `build_rollback_v11400.py`（旧版 `v1.16.00-r4` 使用 `build_v3p_rollback_r3.py`），生成的回滚包保留 100% 未修改的官方 `v1.14.00` 代码段（仅将比较版本号字段改为 `1.99.00` 以通过官方刷写器版本校验），**但目前尚未经实机刷写与实机回滚验证**（`physical_confirmation: false`），请勿将其视为无风险或已验证的回滚方案。
 
 ### English Offline Build, Flashing & Rollback Guide
 1. **No Prebuilt Firmware EXEs Distributed**: This repository and GitHub Releases distribute open-source build scripts and binary diff patches only (no proprietary Razer firmware binaries). Follow `README.md` to obtain the official `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`, build the target updater and rollback package locally offline, and verify the SHA-256 output.
 2. Close Razer Synapse and any mouse utilities before flashing. Plug the mouse/dongle directly into a motherboard USB port with sufficient battery charge.
 3. If you choose to test on physical hardware at your own risk, build and keep the stock rollback package first; never unplug during flashing.
 4. Pair with the companion lightweight driver (https://github.com/qimosakuyu/RazerConfig) to configure unlocked sensor features.
-5. **Stock Rollback Notice**: The package built by `build_v3p_rollback_r3.py` preserves 100% unmodified official `v1.14.00` firmware code (only changing the updater comparison version string to `1.99.00`), **but neither flashing nor rollback has been confirmed on physical hardware** (`physical_confirmation: false`). Do not treat rollback as verified or risk-free.
+5. **Stock Rollback Notice**: Use `build_rollback_v11400.py` for `v1.17.00-r3c` (or `build_v3p_rollback_r3.py` for legacy `v1.16.00-r4`); the built package preserves 100% unmodified official `v1.14.00` firmware code (only changing the updater comparison version string to `1.99.00`), **but neither flashing nor rollback has been confirmed on physical hardware** (`physical_confirmation: false`). Do not treat rollback as verified or risk-free.
 
 > **验证说明 / Verification Notice**: 当前所有构建、反汇编、Unicorn 仿真测试及字节校验均在离线环境完成，`physical_confirmation: false`（未做实机刷写与实机回滚确认）。 / All builds, disassembly checks, Unicorn emulation tests, and byte audits are performed strictly offline (`physical_confirmation: false`; neither flashing nor rollback has been confirmed on physical hardware).

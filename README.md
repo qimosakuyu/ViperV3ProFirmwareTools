@@ -1,4 +1,4 @@
-# Viper Firmware Tools
+# Viper V3 Pro Firmware Tools
 
 > **高风险实验性固件工具 · 独立非官方项目 / High-Risk Experimental Firmware Tool · Unofficial Independent Project**
 >
@@ -8,7 +8,7 @@
 
 **仅适用于毒蝰 V3 Pro（RZ01-0512 / 00C0、00C1）。** 不适用于 Viper V3 HyperSpeed、Viper V4 或其他型号。
 
-[打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00-r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/blob/main/README.md#高级传感器逐档说明)
+[打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00-r4 实验发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/blob/main/README.md#高级传感器逐档说明)
 
 ## v1.17.00-r3c · 硬件帧同步实验版 / Experimental Frame Sync
 
@@ -22,7 +22,7 @@
 
 ### 离线验证与构建
 
-[中文构建说明、内存布局与逐版本 SHA-256](README_ZH.md) · [上一版 r3b](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3b)
+[中文构建说明、内存布局与逐版本 SHA-256](README_ZH.md) · [上一版 r3b](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.17.00-r3b)
 
 自备原版 v1.14.00_r2 输入，不要运行生成的更新器。支持 Arm GCC 12.2.1 和 14.2.1，分别固定完整 ELF。两套工具链的产物不同。无 ARM GCC 时可校验预编译文件，但第 41 项本地重编验证会被标为跳过。仓库根目录的 release-checksums.json、旧版差分工具和 GUI 属于以前版本，不是 r3c 的构建入口。
 
@@ -38,7 +38,7 @@
 | 落地平滑、静止死区与高 DPI 平滑 | 在读回支持时分别比较落垫响应、微动门槛与高 DPI 滤波 | 滤波越轻更可能暴露抖动；不要把档位标签当作实测延迟。 |
 | 保留接收器原厂载荷 | 变更集中在鼠标 Dev2；Dev1 / Flash1 与官方输入载荷一致 | 不升级或改写无线协议，不增加接收器帧同步。连接、低电和灯效能力由原设备决定。 |
 
-**以上表格对应 `v1.16.00-r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
+**以上表格对应 `v1.16.00-r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
 
 > 炼狱蝰蛇 V3 有线版已移至[独立仓库](https://github.com/qimosakuyu/DeathAdderV3WiredFirmwareTools)。
 
@@ -68,9 +68,9 @@ py -3 -B .\apply_viper_patch.py ".\ViperV3Pro-00C0-00C1-v1.16.00-r4-patches.zip"
 ## 法律与免责声明 / Legal & Liability Disclaimer
 
 ### 1. 非官方声明与商标归属 / Non-Affiliation & Trademarks
-本项目（`ViperFirmwareTools`）为独立个人/社区开源技术研究项目，**与 Razer Inc.（雷蛇）、PixArt Imaging、Nordic Semiconductor、NXP Semiconductors 或任何其他硬件/软件厂商均无任何隶属、合作、授权、赞助或背书关系**。文中提及的 `Razer`、`Viper`、`Focus Pro`、`HyperPolling`、`Motion Sync`、`DeathAdder`、`nRF52840`、`LPC5528` 及其他产品名称、型号与标识均为其各自权利人的注册商标或商标，仅用于客观说明硬件兼容性与研究对象。
+本项目（`ViperV3ProFirmwareTools`）为独立个人/社区开源技术研究项目，**与 Razer Inc.（雷蛇）、PixArt Imaging、Nordic Semiconductor、NXP Semiconductors 或任何其他硬件/软件厂商均无任何隶属、合作、授权、赞助或背书关系**。文中提及的 `Razer`、`Viper`、`Focus Pro`、`HyperPolling`、`Motion Sync`、`DeathAdder`、`nRF52840`、`LPC5528` 及其他产品名称、型号与标识均为其各自权利人的注册商标或商标，仅用于客观说明硬件兼容性与研究对象。
 
-`ViperFirmwareTools` is an independent open-source research project and is **not affiliated with, associated with, authorized, endorsed, or sponsored by Razer Inc., PixArt Imaging, Nordic Semiconductor, NXP Semiconductors, or any other vendor**. All product names, model numbers, and trademarks mentioned herein are the property of their respective owners and are used strictly for descriptive hardware-identification purposes.
+`ViperV3ProFirmwareTools` is an independent open-source research project and is **not affiliated with, associated with, authorized, endorsed, or sponsored by Razer Inc., PixArt Imaging, Nordic Semiconductor, NXP Semiconductors, or any other vendor**. All product names, model numbers, and trademarks mentioned herein are the property of their respective owners and are used strictly for descriptive hardware-identification purposes.
 
 ### 2. 零厂商专有文件分发与研究范围 / Zero Proprietary Redistribution & Clean-Room Scope
 本仓库**不托管、不包含、亦不分发**任何厂商专有固件、官方更新器可执行文件或已合成的修改固件镜像。随仓提供的 `framesync_v3p.elf` 仅由本仓库开源源码（`framesync_v3p.c`、`framesync_v3p.ld`）编译生成，不包含任何第三方专有代码。使用者须自行从厂商官方支持渠道合法获取原始更新器并遵守厂商自身许可条款；本项目仅供个人合法拥有设备的底层互操作性、硬件行为研究与学习之用。**使用者不得对外分发、出售或商业化利用本地合成的含厂商专有载荷的二进制文件**，否则由此引发的一切知识产权或合规责任由使用者自行承担。
