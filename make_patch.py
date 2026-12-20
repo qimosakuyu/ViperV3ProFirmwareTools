@@ -71,18 +71,25 @@ def verify_patch(src: bytes, patch: bytes, expected_dst_sha: str) -> None:
     while pos < len(patch):
         op = patch[pos:pos + 1]
         pos += 1
+        width = {b"A": 4, b"C": 8}.get(op)
+        if width is None or pos + width > len(patch):
+            raise SystemExit(f"Unknown or truncated record in generated patch: {op!r}")
+        n, = struct.unpack_from("<I", patch, pos)
+        if not n or len(out) + n > dlen:
+            raise SystemExit("Generated patch invalid record length")
         if op == b"C":
-            n, off = struct.unpack_from("<II", patch, pos)
+            off, = struct.unpack_from("<I", patch, pos + 4)
             pos += 8
+            if off + n > len(src):
+                raise SystemExit("Generated patch invalid copy window")
             out.extend(src[off:off + n])
-        elif op == b"A":
-            n, = struct.unpack_from("<I", patch, pos)
+        else:
             pos += 4
+            if pos + n > len(patch):
+                raise SystemExit("Generated patch truncated literal")
             out.extend(patch[pos:pos + n])
             pos += n
-        else:
-            raise SystemExit(f"Unknown op in generated patch: {op!r}")
-    if len(out) != dlen or hashlib.sha256(out).hexdigest() != expected_dst_sha:
+    if pos != len(patch) or len(out) != dlen or hashlib.sha256(out).hexdigest() != expected_dst_sha:
         raise SystemExit("Generated patch roundtrip verification failed")
 
 

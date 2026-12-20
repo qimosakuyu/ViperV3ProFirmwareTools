@@ -50,6 +50,7 @@ def build_v3p_rollback_r3(official_path: Path, output_path: Path, force: bool = 
         for info in orig_zf.infolist():
             mdata = bytes(new_res) if info.filename == "DeviceUpdater.resources" else orig_zf.read(info.filename)
             zi = zipfile.ZipInfo(filename=info.filename, date_time=info.date_time)
+            zi.create_system = 3
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr
             out_zf.writestr(zi, mdata, compress_type=info.compress_type)

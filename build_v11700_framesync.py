@@ -59,10 +59,10 @@ WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 # Default offline artifact is the 12.2.1 build. Distinct backends are not
 # expected to emit identical code; each must reproduce its own frozen image.
 REFERENCE_ELFS = {
-    "12.2.1": ("framesync_v3p.elf", "6b3ba4043aab369b98bc76ad50ade1434e3d1bc2be1fef321ac5d2d67f738be6"),
-    "14.2.1": ("framesync_v3p-gcc14.elf", "accdaa487806fb302fb908d1d93570d14861b10c1ce260bfbedd734841983576"),
+    "12.2.1": ("framesync_v3p.elf", "ab5b9f4af62ccfb634d9ceb9dd706a49165a940b2f0a3cb98620323139dedd9b"),
+    "14.2.1": ("framesync_v3p-gcc14.elf", "c94a7fac0b7bd3e0c10908ac24a57de35ca79508f3432726eb6ee4eca63687f4"),
 }
-SOURCE_DIGESTS = {"framesync_v3p.c": "54436bee18fd9091b2acf94628a751a94b2cfdf26df13c42af522ba409cba207", "framesync_v3p.ld": "c31d44571ebf931be0908cfcc314430597e32b2aa6b4678e2232e3361e2d5fbe"}
+SOURCE_DIGESTS = {"framesync_v3p.c": "a620182bccd52e4c77085f601a44110e84c68bb03a5cdb1ca0ac0ea92cb750cf", "framesync_v3p.ld": "c31d44571ebf931be0908cfcc314430597e32b2aa6b4678e2232e3361e2d5fbe"}
 EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["12.2.1"][1]
 
 
@@ -179,19 +179,20 @@ def build_v11700_0b86_wrapper(base_va: int, fs_cmd_ram_va: int) -> bytes:
     e16(0x2D03)  # cmp  r5, #3
     b_not3 = len(code); e16(0xD100)
     code.extend(b16.encode_thumb_bl(cur_va(), b16.CLEAR_FN_VA))
-    e16(0x20AA)  # movs r0, #0xAA
-    e16(0x7020)  # strb r0, [r4, #0]
-    e16(0x2002)  # movs r0, #2
-    e16(0xBD70)  # pop  {r4, r5, r6, pc}
+    b_ok_ack = len(code); e16(0xE000)
 
     not3_off = len(code)
     e16(0x2D04)  # cmp  r5, #4
     b_not4 = len(code); e16(0xD100)
     code.extend(b16.encode_thumb_bl(cur_va(), b16.QUERY_FN_VA))
     e16(0x70E0)  # strb r0, [r4, #3]
+
+    ok_ack_off = len(code)
     e16(0x20AA)  # movs r0, #0xAA
     e16(0x7020)  # strb r0, [r4, #0]
+    ret_ok2_off = len(code)
     e16(0x2002)  # movs r0, #2
+    ret_off = len(code)
     e16(0xBD70)  # pop  {r4, r5, r6, pc}
 
     not4_off = len(code)
@@ -200,14 +201,15 @@ def build_v11700_0b86_wrapper(base_va: int, fs_cmd_ram_va: int) -> bytes:
     b_ret1 = len(code); e16(0xD100)
     e16(0x2802)  # cmp  r0, #2
     b_ret2 = len(code); e16(0xD100)
-    e16(0x4605)  # mov  r5, r0
     e16(0x7860)  # ldrb r0, [r4, #1]
     e16(0x78A1)  # ldrb r1, [r4, #2]
     e16(0x78E2)  # ldrb r2, [r4, #3]
     code.extend(b16.encode_thumb_bl(cur_va(), b16.UPSERT_FN_VA))
-    e16(0x4628)  # mov  r0, r5
-
-    ret_off = len(code)
+    e16(0x2800)  # cmp  r0, #0
+    b_upsert_ok = len(code); e16(0xD100)
+    e16(0x20FE)  # movs r0, #0xFE (table full)
+    e16(0x7020)  # strb r0, [r4, #0]
+    e16(0x2005)  # movs r0, #5
     e16(0xBD70)  # pop  {r4, r5, r6, pc}
 
     # Literal pool (4-byte aligned)
@@ -222,11 +224,16 @@ def build_v11700_0b86_wrapper(base_va: int, fs_cmd_ram_va: int) -> bytes:
         b15.require(-128 <= d <= 127, f"cond out of range: {d}")
         struct.pack_into("<H", code, off, cond_base | (d & 0xFF))
 
+    d_uncond = (ok_ack_off - (b_ok_ack + 4)) // 2
+    b15.require(-1024 <= d_uncond <= 1023, f"b out of range: {d_uncond}")
+    struct.pack_into("<H", code, b_ok_ack, 0xE000 | (d_uncond & 0x7FF))
+
     patch_cond(b_not_fs, 0xD300, not_fs_off)
     patch_cond(b_not3, 0xD100, not3_off)
     patch_cond(b_not4, 0xD100, not4_off)
     patch_cond(b_ret1, 0xD100, ret_off)
     patch_cond(b_ret2, 0xD100, ret_off)
+    patch_cond(b_upsert_ok, 0xD100, ret_ok2_off)
 
     pc_align = ((base_va + ldr_fs) + 4) & ~3
     imm8 = (lit_va - pc_align) // 4

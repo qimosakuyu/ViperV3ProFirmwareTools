@@ -577,19 +577,20 @@ def build_v11600_0b86_wrapper(base_va: int) -> bytes:
     e16(0x2D03)  # cmp  r5, #3
     b_not3 = len(code); e16(0xD100)
     code.extend(encode_thumb_bl(cur_va(), CLEAR_FN_VA))
-    e16(0x20AA)  # movs r0, #0xAA
-    e16(0x7020)  # strb r0, [r4, #0]
-    e16(0x2002)  # movs r0, #2
-    e16(0xBD70)  # pop {r4, r5, r6, pc}
+    b_ok_ack = len(code); e16(0xE000)
 
     not3_off = len(code)
     e16(0x2D04)  # cmp  r5, #4
     b_not4 = len(code); e16(0xD100)
     code.extend(encode_thumb_bl(cur_va(), QUERY_FN_VA))
     e16(0x70E0)  # strb r0, [r4, #3]
+
+    ok_ack_off = len(code)
     e16(0x20AA)  # movs r0, #0xAA
     e16(0x7020)  # strb r0, [r4, #0]
+    ret_ok2_off = len(code)
     e16(0x2002)  # movs r0, #2
+    ret_off = len(code)
     e16(0xBD70)  # pop {r4, r5, r6, pc}
 
     not4_off = len(code)
@@ -600,17 +601,22 @@ def build_v11600_0b86_wrapper(base_va: int) -> bytes:
     b_ret1 = len(code); e16(0xD100)
     e16(0x2802)  # cmp  r0, #2
     b_ret2 = len(code); e16(0xD100)
-    e16(0x4605)  # mov  r5, r0        ; save status=2
     e16(0x7860)  # ldrb r0, [r4, #1]  ; bank
     e16(0x78A1)  # ldrb r1, [r4, #2]  ; reg
     e16(0x78E2)  # ldrb r2, [r4, #3]  ; val
     code.extend(encode_thumb_bl(cur_va(), UPSERT_FN_VA))
-    e16(0x4628)  # mov  r0, r5        ; restore status=2
-
-    ret_off = len(code)
+    e16(0x2800)  # cmp  r0, #0
+    b_upsert_ok = len(code); e16(0xD100)
+    e16(0x20FE)  # movs r0, #0xFE (table full)
+    e16(0x7020)  # strb r0, [r4, #0]
+    e16(0x2005)  # movs r0, #5
     e16(0xBD70)  # pop {r4, r5, r6, pc}
 
-    for off, tgt in ((b_not3, not3_off), (b_not4, not4_off), (b_ret1, ret_off), (b_ret2, ret_off)):
+    d_uncond = (ok_ack_off - (b_ok_ack + 4)) // 2
+    b15.require(-1024 <= d_uncond <= 1023, f"b out of range: {d_uncond}")
+    struct.pack_into("<H", code, b_ok_ack, 0xE000 | (d_uncond & 0x7FF))
+
+    for off, tgt in ((b_not3, not3_off), (b_not4, not4_off), (b_ret1, ret_off), (b_ret2, ret_off), (b_upsert_ok, ret_ok2_off)):
         d = (tgt - (off + 4)) // 2
         b15.require(-128 <= d <= 127, f"cond out of range: {d}")
         struct.pack_into("<H", code, off, 0xD100 | (d & 0xFF))
@@ -858,6 +864,7 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
         for info in orig_zf.infolist():
             mdata = bytes(new_res) if info.filename == "DeviceUpdater.resources" else orig_zf.read(info.filename)
             zi = zipfile.ZipInfo(filename=info.filename, date_time=info.date_time)
+            zi.create_system = 3
             zi.compress_type = info.compress_type
             zi.external_attr = info.external_attr
             out_zf.writestr(zi, mdata, compress_type=info.compress_type)

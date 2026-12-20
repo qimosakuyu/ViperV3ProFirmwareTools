@@ -139,12 +139,12 @@ static inline void fs_irq_restore(uint32_t primask) {
     __asm__ volatile ("msr primask, %0\n" :: "r"(primask) : "memory");
 }
 
-__attribute__((section(".text.pll"), noinline))
+__attribute__((section(".text.spi"), noinline))
 static uint32_t fs_is_d2_mode(uint8_t mode) {
     return (mode < 16U) ? ((0x0924U >> mode) & 1U) : 0U;
 }
 
-__attribute__((section(".text.hot"), noinline))
+__attribute__((section(".text.pll"), noinline))
 static int fs_try_lock_spi(void) {
     uint32_t v, res;
     __asm__ volatile (
@@ -192,6 +192,8 @@ static void fs_update_p_bounds(fs_state_t *s) {
     s->p_max = (s->p_nom + span < 250U) ? (uint8_t)(s->p_nom + span) : 250U;
 }
 
+static uint32_t fs_is_safe_window(void);
+
 __attribute__((section(".text.spi"), noinline))
 static uint32_t fs_spi_wr2_locked(uint8_t reg, uint8_t val) {
     uint32_t ok = 0U;
@@ -211,7 +213,7 @@ static uint32_t fs_spi_wr2_locked(uint8_t reg, uint8_t val) {
     CALL_GPIO_OUTCLR(PIN_SPIM3_CSN);
     SPIM3_TASKS_START = 1U;
 
-    for (uint32_t spins = 0U; spins < 600U; spins++) {
+    for (uint32_t spins = 600U; spins; spins--) {
         if (SPIM3_EVENTS_END) {
             ok = 1U;
             break;
@@ -220,7 +222,7 @@ static uint32_t fs_spi_wr2_locked(uint8_t reg, uint8_t val) {
     if (!ok) {
         uint32_t stopped = 0U;
         SPIM3_TASKS_STOP = 1U;
-        for (uint32_t s2 = 0U; s2 < 200U; s2++) {
+        for (uint32_t s2 = 200U; s2; s2--) {
             if (SPIM3_EVENTS_STOP) {
                 stopped = 1U;
                 break;
@@ -243,12 +245,20 @@ static uint32_t fs_spi_wr2_locked(uint8_t reg, uint8_t val) {
 
     NVIC_ICPR1 = (1U << 15);
     if (saved_inten) {
-        SPIM3_INTENSET = 0x40U;
+        SPIM3_INTENSET = saved_inten;
     }
     return ok;
 }
 
-static uint32_t fs_is_safe_window(void);
+__attribute__((section(".text.spi"), noinline))
+static uint32_t fs_restore_bank0_locked(fs_state_t *s) {
+    uint32_t r_b0 = fs_spi_wr2_locked(0x7FU, 0x00U);
+    if (r_b0 == 0U && fs_is_safe_window()) {
+        r_b0 = fs_spi_wr2_locked(0x7FU, 0x00U);
+    }
+    s->bank_unknown = (r_b0 == 1U) ? 0U : 1U;
+    return r_b0;
+}
 
 __attribute__((section(".text.spi"), noinline))
 static uint32_t fs_recover_bank0_atomic(void) {
@@ -266,11 +276,7 @@ static uint32_t fs_recover_bank0_atomic(void) {
     } else if (!fs_try_lock_spi()) {
         return FS_WR_BUSY;
     }
-    uint32_t r_b0 = fs_spi_wr2_locked(0x7FU, 0x00U);
-    if (r_b0 == 0U) {
-        r_b0 = fs_spi_wr2_locked(0x7FU, 0x00U);
-    }
-    s->bank_unknown = (r_b0 == 1U) ? 0U : 1U;
+    uint32_t r_b0 = fs_restore_bank0_locked(s);
     fs_unlock_spi();
     return (r_b0 == 1U) ? FS_WR_OK : FS_WR_FAULT;
 }
@@ -282,25 +288,15 @@ uint32_t fs_write_p_atomic(uint8_t p_val, uint32_t is_restore) {
     if (!fs_try_lock_spi()) {
         return FS_WR_BUSY;
     }
+    s->bank_unknown = 1U;
     if (fs_spi_wr2_locked(0x7FU, 0x07U) == 1U) {
         if (!is_restore) {
             s->dirty_p = 1U;
         }
         uint32_t r_p = fs_spi_wr2_locked(0x42U, p_val);
-        if (r_p == 2U) {
-            s->bank_unknown = 1U;
-        } else {
-            uint32_t r_b0 = fs_spi_wr2_locked(0x7FU, 0x00U);
-            if (r_b0 == 0U) {
-                r_b0 = fs_spi_wr2_locked(0x7FU, 0x00U);
-            }
-            s->bank_unknown = (r_b0 == 1U) ? 0U : 1U;
-            if (r_p == 1U && r_b0 == 1U) {
-                rc = FS_WR_OK;
-            }
+        if ((r_p == 1U || (r_p == 0U && fs_is_safe_window())) && fs_restore_bank0_locked(s) == 1U && r_p == 1U) {
+            rc = FS_WR_OK;
         }
-    } else {
-        s->bank_unknown = 1U;
     }
     fs_unlock_spi();
     return rc;
@@ -334,21 +330,18 @@ uint32_t fs_hw_arm(fs_state_t *s, uint32_t arm) {
 __attribute__((section(".text.pll"), noinline))
 void fs_init_defaults(fs_state_t *s) {
     uint32_t *p = (uint32_t *)s;
-    for (uint32_t i = 0U; i < 16U; i++) {
-        p[i] = 0U;
+    for (uint32_t i = 16U; i; ) {
+        p[--i] = 0U;
     }
     s->magic1 = FS_MAGIC1;
     s->magic2 = FS_MAGIC2;
-    s->target_margin = 18U;
-    s->p_nom = STOCK_P_REG;
-    s->ft_us = 50U;
-    s->cur_p = 0xFFU;
-    s->want_p = STOCK_P_REG;
-    s->p_span = 6U;
-    s->active_mode = 0xFFU;
+    typedef uint16_t __attribute__((aligned(1), may_alias)) u16_ua;
+    typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
+    *(u32_ua *)&s->flags = 0x32281200U;
+    *(u16_ua *)&s->cur_p = 0x28FFU;
+    *(u16_ua *)&s->p_span = 0xFF06U;
     fs_update_p_bounds(s);
-    s->min_err_us = 32767;
-    s->max_err_us = -32768;
+    *(u32_ua *)&s->min_err_us = 0x80007FFFU;
 }
 
 __attribute__((section(".text.pll"), noinline))
@@ -372,7 +365,7 @@ static uint32_t fs_is_safe_window(void) {
     }
     uint32_t now_us = fs_t4_now();
     if (STK_POLL_INTERVAL == 1U) {
-        return ((now_us < 65U) || (now_us >= 255U && now_us < 285U)) ? 1U : 0U;
+        return (now_us < 65U || (uint32_t)(now_us - 255U) < 30U);
     }
     return (now_us + 60U <= (uint32_t)fs_cur_slot()) ? 1U : 0U;
 }
@@ -410,23 +403,21 @@ static void fs_clear_window(fs_state_t *s) {
     for (unsigned i = 0; i < sizeof(s->misses); ++i) s->misses[i] = 0U;
 }
 
-__attribute__((section(".text.spi"), noinline))
+__attribute__((section(".text.cmd"), noinline))
 static void fs_reset_stats(fs_state_t *s, uint32_t full) {
     s->flags &= (uint8_t)~(FS_FLAG_LOCKED | FS_FLAG_IDLE_HOLD);
-    s->no_edge_cnt = 0U;
+    typedef uint16_t __attribute__((aligned(1), may_alias)) u16_ua;
+    typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
+    *(u16_ua *)&s->lock_streak = 0U;
     fs_clear_window(s);
     s->r_q16 = 0;
     s->ravg_q16 = 0;
     s->acc_q16 = 0;
-    s->lock_streak = 0U;
     if (full) {
-        s->fault_cnt = 0U;
-        s->ojump = 0U;
+        *(u16_ua *)&s->fault_cnt = 0U;
         s->last_err_us = 0;
-        s->min_err_us = 32767;
-        s->max_err_us = -32768;
-        s->adjust_cnt = 0U;
-        s->fault_total = 0U;
+        *(u32_ua *)&s->min_err_us = 0x80007FFFU;
+        *(u32_ua *)&s->adjust_cnt = 0U;
     }
 }
 
@@ -476,6 +467,11 @@ static void fs_run_restore_step(fs_state_t *s) {
 }
 
 __attribute__((section(".text.pll"), noinline))
+static int32_t fs_clamp64k(int32_t v) {
+    return (v > 65536) ? 65536 : ((v < -65536) ? -65536 : v);
+}
+
+__attribute__((section(".text.pll"), noinline))
 static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8_t shift_pack, uint8_t ft, uint32_t t_edge) {
     if ((uint8_t)(ft - 25U) > 225U) ft = 50U;
     uint8_t shift = shift_pack & 0x0FU;
@@ -497,7 +493,8 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
     unsigned pos = s->cursor;
     uint8_t *byte = &s->misses[pos >> 3];
     uint8_t bit = 1U << (pos & 7U);
-    s->cursor = (pos + 1U >= phold_thr) ? 0U : pos + 1U;
+    if (++pos >= phold_thr) pos = 0U;
+    s->cursor = (uint8_t)pos;
     if (!!(*byte & bit) != missing) {
         *byte ^= bit;
         s->lost += missing ? 1 : -1;
@@ -522,7 +519,6 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
         }
 
         int32_t max_tgt = (int32_t)ft - 12;
-        if (max_tgt < 6) { max_tgt = 6; }
         int32_t tgt = (int32_t)s->target_margin;
         if (tgt > max_tgt) { tgt = max_tgt; }
 
@@ -551,8 +547,9 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
         if (err > s->max_err_us) { s->max_err_us = (int16_t)err; }
 
         if (abs_err <= lock_thr) {
-            if (s->lock_streak < 255U) { s->lock_streak++; }
-            if (s->lock_streak >= 8U) { s->flags |= FS_FLAG_LOCKED; }
+            uint8_t ls = s->lock_streak;
+            if (ls < 255U) { s->lock_streak = ++ls; }
+            if (ls >= 8U) { s->flags |= FS_FLAG_LOCKED; }
         } else {
             s->lock_streak = 0U;
             s->flags &= (uint8_t)~FS_FLAG_LOCKED;
@@ -560,10 +557,7 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
 
         uint32_t locked = s->flags & FS_FLAG_LOCKED;
         if (abs_err > (int32_t)(d2 + 1U)) {
-            int32_t r = s->r_q16 + ((err * ((locked ? 12 : 48) << shift)) >> d2);
-            if (r >  65536) { r =  65536; }
-            if (r < -65536) { r = -65536; }
-            s->r_q16 = r;
+            s->r_q16 = fs_clamp64k(s->r_q16 + ((err * ((locked ? 12 : 48) << shift)) >> d2));
             up_q16 = (err * ((locked ? 1280 : 3200) << shift)) >> d2;
         }
         s->ravg_q16 += (s->r_q16 - s->ravg_q16) >> (4U + d2); /* longer smoothing at double the quantization step */
@@ -574,15 +568,20 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
     int32_t acc = s->acc_q16 + u_q16;
     if (acc >= 32768) { dp = 1; acc -= 65536; }
     else if (acc <= -32768) { dp = -1; acc += 65536; }
-    if (acc >  65536) { acc =  65536; }
-    if (acc < -65536) { acc = -65536; }
-    s->acc_q16 = acc;
+    s->acc_q16 = fs_clamp64k(acc);
 
     int32_t p_new = (int32_t)s->p_nom + dp;
     if (p_new < (int32_t)s->p_min) { p_new = (int32_t)s->p_min; }
     if (p_new > (int32_t)s->p_max) { p_new = (int32_t)s->p_max; }
     s->want_p = (uint8_t)p_new;
     return 1U;
+}
+
+__attribute__((section(".text.cmd"), noinline))
+static uint8_t fs_calc_ft_us(uint8_t p_nom, uint32_t d2) {
+    uint32_t sh = 2U - d2;
+    uint32_t ft = ((uint32_t)p_nom * 5U + sh) >> sh;
+    return (uint8_t)(ft < 25U ? 25U : (ft > 250U ? 250U : ft));
 }
 
 /* ---- .text.hot (SLOT_T01: 0x20022018, max 832 B) ---- */
@@ -648,8 +647,10 @@ void fs_post_burst_hook(void) {
 
 
     uint8_t mode = STK_SENSOR_MODE;
+    uint32_t d2 = fs_is_d2_mode(mode);
     uint32_t rearmed = fs_hw_arm(s, 1U);
     if (s->active_rate != rate || s->active_mode != mode || rearmed) {
+        uint8_t prev_mode = s->active_mode;
         s->active_rate = rate;
         captured = UINT32_MAX; /* discard a sample from the previous capture epoch */
         s->active_mode = mode;
@@ -657,16 +658,18 @@ void fs_post_burst_hook(void) {
         fs_reset_stats(s, 0U);
         if (!(s->flags & FS_FLAG_MANUAL_P)) {
             uint8_t p_d1 = (rate >= 8U) ? 200U : (rate >= 4U ? 100U : (rate >= 2U ? 40U : 50U));
-            s->ft_us     = (rate >= 8U) ? 250U : (rate >= 4U ? 125U : (rate >= 2U ? 50U : 63U));
-            s->p_nom = fs_is_d2_mode(mode) ? (uint8_t)(p_d1 >> 1) : p_d1;
+            s->ft_us = fs_calc_ft_us(p_d1, 0U);
+            s->p_nom = d2 ? (uint8_t)(p_d1 >> 1) : p_d1;
             fs_update_p_bounds(s);
+        } else if (prev_mode != 0xFFU && fs_is_d2_mode(prev_mode) != d2) {
+            s->ft_us = fs_calc_ft_us(s->p_nom, d2);
         }
     }
 
     uint16_t slot = fs_cur_slot();
     s->last_read_us = (uint16_t)t_read;
 
-    uint8_t shift = ((rate >= 8U) ? 2U : (rate >= 4U ? 1U : 0U)) | (uint8_t)(fs_is_d2_mode(mode) << 4);
+    uint8_t shift = ((rate >= 8U) ? 2U : (rate >= 4U ? 1U : 0U)) | (uint8_t)(d2 << 4);
     uint8_t ft = s->ft_us;
 
     if (fs_step_pll(s, t_read, slot, shift, ft, captured) && s->want_p != s->cur_p) {
@@ -723,9 +726,7 @@ uint32_t fs_cmd_handler(uint8_t *args) {
             s->flags |= FS_FLAG_MANUAL_P;
             s->cur_p = 0xFFU;
             if (args[4] == 0U) {
-                uint32_t sh = 2U - fs_is_d2_mode(cur_mode);
-                uint32_t ft_calc = ((uint32_t)args[3] * 5U + sh) >> sh;
-                s->ft_us = (uint8_t)(ft_calc < 25U ? 25U : (ft_calc > 250U ? 250U : ft_calc));
+                s->ft_us = fs_calc_ft_us(args[3], fs_is_d2_mode(cur_mode));
             }
         } else if (req_flags & (1U << 3)) {
             s->flags &= (uint8_t)~FS_FLAG_MANUAL_P;
@@ -734,14 +735,10 @@ uint32_t fs_cmd_handler(uint8_t *args) {
         fs_update_p_bounds(s);
         if ((uint8_t)(args[4] - 25U) <= 225U) { s->ft_us = args[4]; }
 
-        if (req_flags & FS_FLAG_ALLOW_8K) {
-            s->flags |= FS_FLAG_ALLOW_8K;
-        } else {
-            s->flags &= (uint8_t)~FS_FLAG_ALLOW_8K;
-            if ((old_flags & FS_FLAG_ALLOW_8K) && (s->active_rate == 1U || cur_rate == 1U)) {
-                fs_stop_loop(s);
-                try_sync_restore = 1U;
-            }
+        s->flags = (uint8_t)((s->flags & ~FS_FLAG_ALLOW_8K) | (req_flags & FS_FLAG_ALLOW_8K));
+        if (!(req_flags & FS_FLAG_ALLOW_8K) && (old_flags & FS_FLAG_ALLOW_8K) && (s->active_rate == 1U || cur_rate == 1U)) {
+            fs_stop_loop(s);
+            try_sync_restore = 1U;
         }
 
         if (!(req_flags & FS_FLAG_ENABLE)) {
@@ -773,42 +770,34 @@ uint32_t fs_cmd_handler(uint8_t *args) {
                 s->flags |= FS_FLAG_ENABLE;
             }
         }
-        args[1] = s->flags;
-        args[2] = s->target_margin;
-        args[3] = s->p_nom;
-        args[4] = s->ft_us;
+        typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
+        *(u32_ua *)&args[1] = *(const u32_ua *)&s->flags;
         goto ok_ret;
     }
 
     if (op == 0x11U) {
+        typedef uint16_t __attribute__((aligned(1), may_alias)) u16_ua;
+        typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
         fs_sync_pending_flag();
         uint16_t p2p = (s->max_err_us >= s->min_err_us) ? (uint16_t)(s->max_err_us - s->min_err_us) : 0U;
-        args[1]  = s->flags;
-        args[2]  = s->target_margin;
-        args[3]  = s->lock_streak;
-        args[4]  = s->cur_p;
-        args[5]  = s->want_p;
-        typedef uint16_t __attribute__((aligned(1))) u16_ua;
+        *(u16_ua *)&args[1]  = *(const u16_ua *)&s->flags;
+        args[3]              = s->lock_streak;
+        *(u16_ua *)&args[4]  = *(const u16_ua *)&s->cur_p;
         *(u16_ua *)&args[6]  = (uint16_t)s->last_err_us;
         *(u16_ua *)&args[8]  = p2p;
-        *(u16_ua *)&args[10] = s->adjust_cnt;
-        *(u16_ua *)&args[12] = s->fault_total;
+        *(u32_ua *)&args[10] = *(const u32_ua *)&s->adjust_cnt;
         *(u16_ua *)&args[14] = fs_cur_slot();
-        *(u16_ua *)&args[16] = s->last_edge_us;
-        *(u16_ua *)&args[18] = s->last_read_us;
-        args[20] = s->p_nom;
-        args[21] = s->ft_us;
-        args[22] = (uint8_t)s->active_rate;
-        args[23] = s->p_span;
-        args[24] = s->active_mode;
+        *(u32_ua *)&args[16] = *(const u32_ua *)&s->last_edge_us;
+        *(u16_ua *)&args[20] = *(const u16_ua *)&s->p_nom;
+        *(u16_ua *)&args[22] = *(const u16_ua *)&s->active_rate;
+        args[24]             = s->active_mode;
         goto ok_ret;
     }
 
     if (op == 0x12U) {
-        s->min_err_us = 32767;
-        s->max_err_us = -32768;
-        s->adjust_cnt = 0U;
-        s->fault_total = 0U;
+        typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
+        *(u32_ua *)&s->min_err_us = 0x80007FFFU;
+        *(u32_ua *)&s->adjust_cnt = 0U;
         goto ok_ret;
     }
 

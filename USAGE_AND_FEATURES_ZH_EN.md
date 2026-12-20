@@ -65,20 +65,20 @@
 - **大白话说明**: 防止传感器在慢速微调时自己悄悄换挡导致手感忽快忽慢。追求极致一致手感的玩家建议禁用降档；日常使用保持原厂即可。
 - **English Guide**: **Force Off / Disable Downshift:** Prevents internal sensor CPI divider shifts across speed transitions for uniform micro-adjustment feel (PAW3950 reg 5:0x44 bit6). **Stock:** Retains factory dynamic management.
 
-## 3. 使用说明与安全回滚 / Usage & Safe Rollback Guide
+## 3. 使用说明与离线构建 / Usage & Offline Build Guide
 
-### 中文刷写与回滚步骤
-1. 从 Releases 下载对应型号的解放固件 EXE 与官方回滚包 EXE，先核对 `release-checksums.json` 中的 SHA-256。
+### 中文构建、刷写与回滚说明
+1. **不分发预编译固件 EXE**：本仓库及 GitHub Releases 仅提供开源构建脚本与二进制差分补丁（不含雷蛇原厂闭源镜像）。请按 `README_ZH.md` 说明自行获取官方 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe` 后在本地离线构建目标固件与官方回滚包，并核对构建脚本输出的 SHA-256。
 2. 刷写前请关闭雷云（Razer Synapse）和所有鼠标控制软件，确保鼠标与接收器电量充足且直连主板 USB 口（不要经过不稳定拓展坞）。
-3. 按刷写器提示分别完成接收器与鼠标本体的更新；刷写过程中切勿拔线或断电。
-4. 刷完后配合配套轻量驱动（https://github.com/qimosakuyu/RazerConfig）即可调节所有解锁的底层寄存器功能。
-5. **一键回滚官方原厂**：任何时候想恢复原厂固件，直接运行配套的 `Rollback` / `StockRollback` 官方回滚包即可 100% 还原官方代码段。
+3. 如自行决定进行实机测试，请先本地生成并保留官方回滚包；刷写过程中切勿拔线或断电。
+4. 配合配套轻量驱动（https://github.com/qimosakuyu/RazerConfig）即可调节解锁的底层寄存器功能。
+5. **官方回滚包说明**：`build_v3p_rollback_r3.py` 生成的回滚包保留 100% 未修改的官方 `v1.14.00` 代码段（仅将比较版本号字段改为 `1.99.00` 以通过官方刷写器版本校验），**但目前尚未经实机刷写与实机回滚验证**（`physical_confirmation: false`），请勿将其视为无风险或已验证的回滚方案。
 
-### English Flashing & Rollback Guide
-1. Download both the unlocked firmware updater EXE and the Stock Rollback EXE from Releases, and verify their SHA-256 checksums against `release-checksums.json`.
+### English Offline Build, Flashing & Rollback Guide
+1. **No Prebuilt Firmware EXEs Distributed**: This repository and GitHub Releases distribute open-source build scripts and binary diff patches only (no proprietary Razer firmware binaries). Follow `README.md` to obtain the official `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`, build the target updater and rollback package locally offline, and verify the SHA-256 output.
 2. Close Razer Synapse and any mouse utilities before flashing. Plug the mouse/dongle directly into a motherboard USB port with sufficient battery charge.
-3. Follow the on-screen updater prompts for dongle and mouse. Never unplug during flashing.
+3. If you choose to test on physical hardware at your own risk, build and keep the stock rollback package first; never unplug during flashing.
 4. Pair with the companion lightweight driver (https://github.com/qimosakuyu/RazerConfig) to configure unlocked sensor features.
-5. **Stock Rollback**: Run the companion `Rollback` / `StockRollback` updater at any time to restore 100% unmodified official firmware.
+5. **Stock Rollback Notice**: The package built by `build_v3p_rollback_r3.py` preserves 100% unmodified official `v1.14.00` firmware code (only changing the updater comparison version string to `1.99.00`), **but neither flashing nor rollback has been confirmed on physical hardware** (`physical_confirmation: false`). Do not treat rollback as verified or risk-free.
 
-> **验证说明 / Verification Notice**: 所有构建、反汇编/模拟测试及校验均在离线环境完成；未标注实机验证的版本默认 `physical_confirmation: false`，刷机前请务必保留对应官方回滚包。 / All builds, emulation tests, and checksum audits are performed offline; unless explicitly stated otherwise, `physical_confirmation: false`—always keep the stock rollback package on hand.
+> **验证说明 / Verification Notice**: 当前所有构建、反汇编、Unicorn 仿真测试及字节校验均在离线环境完成，`physical_confirmation: false`（未做实机刷写与实机回滚确认）。 / All builds, disassembly checks, Unicorn emulation tests, and byte audits are performed strictly offline (`physical_confirmation: false`; neither flashing nor rollback has been confirmed on physical hardware).
