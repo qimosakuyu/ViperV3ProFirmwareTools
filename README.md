@@ -2,19 +2,19 @@
 
 > **高风险实验性固件工具 · 独立非官方项目 / High-Risk Experimental Firmware Tool · Unofficial Independent Project**
 >
-> 本项目为独立社区开源研究工具，**与 Razer Inc.（雷蛇）及任何硬件厂商无任何隶属、授权或背书关系**。本仓库**不分发**任何厂商专有固件或合成更新器，仅提供原创开源源码、构建脚本与差分工具；部分实验版本（如 `v1.17.00-r3c`、`v1.16.00 r4`）**尚未完成真机刷写验收**。刷写非官方修改固件存在**设备永久变砖、失去官方保修/RMA 资格、电池或无线异常及无法降级恢复**等不可逆风险，且可能违反游戏反作弊或电竞赛事规则。**本软件按“现状”（AS IS）提供，不附带任何明示或默示担保；使用前请务必完整阅读文末[《法律与免责声明》](#法律与免责声明--legal--liability-disclaimer)，一切后果由使用者自行承担。**
+> 本项目为独立社区开源研究工具，**与 Razer Inc.（雷蛇）及任何硬件厂商无任何隶属、授权或背书关系**。本仓库**不分发**任何厂商专有固件或合成更新器，仅提供原创开源源码、构建脚本与差分工具；部分实验版本（如 `v1.17.00-r3c`、`v1.16.00-r4`）**尚未完成真机刷写验收**。刷写非官方修改固件存在**设备永久变砖、失去官方保修/RMA 资格、电池或无线异常及无法降级恢复**等不可逆风险，且可能违反游戏反作弊或电竞赛事规则。**本软件按“现状”（AS IS）提供，不附带任何明示或默示担保；使用前请务必完整阅读文末[《法律与免责声明》](#法律与免责声明--legal--liability-disclaimer)，一切后果由使用者自行承担。**
 >
-> This is an independent, unofficial open-source research project **not affiliated with, authorized, sponsored, or endorsed by Razer Inc. or any hardware vendor**. This repository **does not distribute** proprietary vendor firmware or patched updaters—only original open-source code, build scripts, and patch tooling. Experimental builds (including `v1.17.00-r3c` and `v1.16.00 r4`) **have not completed physical hardware flashing validation**. Flashing modified firmware carries irreversible risks of **permanent bricking, voided warranty/RMA, hardware/battery/RF malfunction, and failed rollback**, and may violate game anti-cheat or tournament rules. **PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND; READ THE FULL [LEGAL & LIABILITY DISCLAIMER](#法律与免责声明--legal--liability-disclaimer) BEFORE USE. YOU ASSUME ALL RISK.**
+> This is an independent, unofficial open-source research project **not affiliated with, authorized, sponsored, or endorsed by Razer Inc. or any hardware vendor**. This repository **does not distribute** proprietary vendor firmware or patched updaters—only original open-source code, build scripts, and patch tooling. Experimental builds (including `v1.17.00-r3c` and `v1.16.00-r4`) **have not completed physical hardware flashing validation**. Flashing modified firmware carries irreversible risks of **permanent bricking, voided warranty/RMA, hardware/battery/RF malfunction, and failed rollback**, and may violate game anti-cheat or tournament rules. **PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND; READ THE FULL [LEGAL & LIABILITY DISCLAIMER](#法律与免责声明--legal--liability-disclaimer) BEFORE USE. YOU ASSUME ALL RISK.**
 
 **仅适用于毒蝰 V3 Pro（RZ01-0512 / 00C0、00C1）。** 不适用于 Viper V3 HyperSpeed、Viper V4 或其他型号。
 
-[打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00 r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/tree/v1.0.5#高级传感器逐档说明)
+[打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00-r4 实验发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/blob/main/README.md#高级传感器逐档说明)
 
 ## v1.17.00-r3c · 硬件帧同步实验版 / Experimental Frame Sync
 
 目标是让传感器的运动采样尽量靠近无线取数时刻。固件让 nRF52840 的 GPIOTE、PPI 和 TIMER4 记录运动边沿，用无线读取**开始时刻**作参考，微调传感器的帧周期。默认目标是提前 18 µs，**不是实测延迟或性能提升**。实际提前量、运行功耗和无线稳定性仍需硬件测量。
 
-- **冷启动关闭。** 通过 [RazerConfig 的帧同步页](https://github.com/qimosakuyu/RazerConfig/releases/tag/v1.0.5)主动开启。常规模式覆盖 1K、2K、4K；8K 另外勾选。8K 无线运行时，仅在每个 500 µs 宏槽的第 0、2 子槽评估同步，写入另受安全窗口限制。
+- **冷启动关闭。** 通过 [RazerConfig 的帧同步页](https://github.com/qimosakuyu/RazerConfig/releases/latest)主动开启。常规模式覆盖 1K、2K、4K；8K 另外勾选。8K 无线运行时，仅在每个 500 µs 宏槽的第 0、2 子槽评估同步，写入另受安全窗口限制。
 - **按传感器模式选择步进。** 分开处理 D=1 和 D=2，避免在低 DPI 档位套用另一种步进。丢边达到阈值后冻结积分，连续收到 4 个有效边沿后退出保持。
 - **切有线或 RF 停用时退出跟踪。** 请求关闭后恢复当前模式的原厂周期；遇到总线忙或不安全窗口会延后。遥测 bit 7 表示仍待恢复，不能当成关闭完成。连续 3 次 SPI 故障会锁存；若 DMA 停止未确认，隔离可能持续，运动读取也可能中断。
 - 帧同步参数不写入运行时 Flash。此设计不等于刷写无风险。回滚文件能离线构建，不代表实体设备一定可以降级。
@@ -28,7 +28,7 @@
 
 **English:** Frame Sync is experimental, off at boot and separately opt-in at 8K. It targets an 18 µs lead relative to the start of a wireless read; this is not a measured latency reduction. The default and GCC 14 ELFs are distinct. Use a fresh copy per toolchain, Python 3.12, Unicorn 2.1.4 and your own original v1.14.00_r2 updater named official.exe. Follow the commands in [the build guide](README_ZH.md). The strict local test requires Arm GCC 12.2.1 or 14.2.1. No physical flashing, rollback, RF or battery validation was performed. Do not run the generated updaters.
 
-## v1.16.00 r4 毒蝰 V3 Pro 专属功能与取舍
+## v1.16.00-r4 毒蝰 V3 Pro 专属功能与取舍
 
 | 功能 | 有什么用 | 注意什么 |
 |---|---|---|
@@ -38,11 +38,11 @@
 | 落地平滑、静止死区与高 DPI 平滑 | 在读回支持时分别比较落垫响应、微动门槛与高 DPI 滤波 | 滤波越轻更可能暴露抖动；不要把档位标签当作实测延迟。 |
 | 保留接收器原厂载荷 | 变更集中在鼠标 Dev2；Dev1 / Flash1 与官方输入载荷一致 | 不升级或改写无线协议，不增加接收器帧同步。连接、低电和灯效能力由原设备决定。 |
 
-**以上表格对应 `v1.16.00 r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
+**以上表格对应 `v1.16.00-r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
 
 > 炼狱蝰蛇 V3 有线版已移至[独立仓库](https://github.com/qimosakuyu/DeathAdderV3WiredFirmwareTools)。
 
-## v1.16.00 r4 下载与离线生成
+## v1.16.00-r4 下载与离线生成
 
 从上方雷蛇官方支持页下载 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`，然后下载对应 Release 的补丁 ZIP 与 `apply_viper_patch.py`。把三者放同一目录，执行：
 
@@ -106,7 +106,6 @@ This project is licensed under the [MIT License](LICENSE). TO THE MAXIMUM EXTENT
 
 This project respects third-party intellectual property rights. If any rights holder believes that material in this repository infringes their rights, please contact the maintainer via GitHub Issues or public profile contact details with specific identification and supporting basis for prompt, good-faith review and removal where appropriate.
 
-<!-- BILINGUAL_GUIDE_LINK -->
 ## 中英使用说明与功能详解 / Bilingual Usage & Feature Guide
 
 - 完整功能开/关对比、专业术语说明、大白话解读及中英使用步骤，请查看：[USAGE_AND_FEATURES_ZH_EN.md](./USAGE_AND_FEATURES_ZH_EN.md)
