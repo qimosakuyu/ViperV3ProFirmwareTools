@@ -75,7 +75,7 @@ typedef struct {
     wchar_t output[FILE_CAPACITY];
 } PatchJob;
 
-static const wchar_t window_class[] = L"ViperFirmwareTools";
+static const wchar_t window_class[] = L"ViperV3ProFirmwareTools";
 static HWND mode_label, mode_combo, status_label, status_box, progress_bar, pick_button;
 static HFONT font;
 static HANDLE worker_thread;
