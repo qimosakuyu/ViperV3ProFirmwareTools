@@ -639,7 +639,7 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
         uint32_t locked = s->flags & FS_FLAG_LOCKED;
         if (abs_err > (int32_t)(d2 + 1U)) {
             s->r_q16 = fs_clamp64k(s->r_q16 + ((err * ((locked ? 12 : 48) << shift)) >> d2));
-            up_q16 = (err * ((locked ? 1280 : 3200) << shift)) >> d2;
+            up_q16 = (err * ((locked ? (d2 ? 320 : 1280) : 3200) << shift)) >> d2;
         }
         s->ravg_q16 += (s->r_q16 - s->ravg_q16) >> (4U + d2); /* longer smoothing at double the quantization step */
     }
