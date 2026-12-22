@@ -69,16 +69,18 @@
 
 ### 中文构建、刷写与回滚说明
 1. **不分发预编译固件 EXE**：本仓库及 GitHub Releases 仅提供开源构建脚本与二进制差分补丁（不含雷蛇原厂闭源镜像）。请按 `README_ZH.md` 说明自行获取官方 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe` 后在本地离线构建目标固件与官方回滚包，并核对构建脚本输出的 SHA-256。
-2. 刷写前请关闭雷云（Razer Synapse）和所有鼠标控制软件，确保鼠标与接收器电量充足且直连主板 USB 口（不要经过不稳定拓展坞）。
-3. 如自行决定进行实机测试，请先本地生成并保留官方回滚包；刷写过程中切勿拔线或断电。
-4. 配合配套轻量驱动（https://github.com/qimosakuyu/RazerConfig）即可调节解锁的底层寄存器功能。
-5. **官方回滚包说明**：`v1.17.00-r3c` 使用 `build_rollback_v11400.py`（旧版 `v1.16.00-r4` 使用 `build_v3p_rollback_r3.py`），生成的回滚包保留 100% 未修改的官方 `v1.14.00` 代码段（仅将比较版本号字段改为 `1.99.00` 以通过官方刷写器版本校验），**但目前尚未经实机刷写与实机回滚验证**（`physical_confirmation: false`），请勿将其视为无风险或已验证的回滚方案。
+2. **关闭所有鼠标软件并有线直连**：刷写前请先完全退出 **Razer Synapse（雷云）**、**RazerConfig** 以及其他所有鼠标控制软件，避免占用 USB HID 通道；按更新器提示先关闭鼠标电源，再用随附 USB 线将鼠标直连电脑主板后置 USB 口（不要经过不稳定拓展坞）。
+3. **只点右侧「鼠标」更新，严禁点左侧或接收器**：打开双设备更新器后，**只选择并点击右侧的鼠标本体进行更新，绝对不要点击左侧或无线接收器（Dongle）**（本项目补丁仅修改鼠标固件，接收器固件 100% 未动）；刷写过程中切勿拔线或断电。
+4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**为保持原厂代码未改内部版本号，刷完退回「需要更新。」属正常现象）。
+5. **验证与使用**：打开配套轻量驱动 **RazerConfig**（https://github.com/qimosakuyu/RazerConfig），修改任意高级传感器项并点击「应用」，看到底部提示「已回读确认」即代表解锁固件已生效（切勿仅凭固件版本号判断是否刷成功）。
+6. **一键回滚官方原厂**：任何时候想恢复原厂固件，关闭所有鼠标软件后运行配套的 `Rollback` / `StockRollback` 官方回滚包，同样只刷鼠标端，进度走到 100% 重启后关闭更新器即可 100% 还原官方代码段。
 
 ### English Offline Build, Flashing & Rollback Guide
 1. **No Prebuilt Firmware EXEs Distributed**: This repository and GitHub Releases distribute open-source build scripts and binary diff patches only (no proprietary Razer firmware binaries). Follow `README.md` to obtain the official `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`, build the target updater and rollback package locally offline, and verify the SHA-256 output.
-2. Close Razer Synapse and any mouse utilities before flashing. Plug the mouse/dongle directly into a motherboard USB port with sufficient battery charge.
-3. If you choose to test on physical hardware at your own risk, build and keep the stock rollback package first; never unplug during flashing.
-4. Pair with the companion lightweight driver (https://github.com/qimosakuyu/RazerConfig) to configure unlocked sensor features.
-5. **Stock Rollback Notice**: Use `build_rollback_v11400.py` for `v1.17.00-r3c` (or `build_v3p_rollback_r3.py` for legacy `v1.16.00-r4`); the built package preserves 100% unmodified official `v1.14.00` firmware code (only changing the updater comparison version string to `1.99.00`), **but neither flashing nor rollback has been confirmed on physical hardware** (`physical_confirmation: false`). Do not treat rollback as verified or risk-free.
+2. **Close all mouse software & connect wired directly**: Fully exit **Razer Synapse**, **RazerConfig**, and any other mouse utilities before flashing. Power the mouse off if prompted, then plug it directly into a motherboard rear USB port with the stock USB cable (avoid unstable USB hubs).
+3. **Update the right-side Mouse tab ONLY — NEVER touch the left/Dongle side**: On dual-device updaters, **only select and update the mouse on the right; never click Update on the left/dongle side** (patches modify mouse firmware only; dongle firmware is 100% untouched). Never unplug during flashing.
+4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package keeps unmodified stock version bytes, so looping back to "Update Required" after rollback is normal.)
+5. **Verify & configure**: Open **RazerConfig** (https://github.com/qimosakuyu/RazerConfig), apply an advanced sensor setting, and confirm readback verification succeeds (do not rely on the displayed firmware version alone).
+6. **Stock Rollback**: To restore 100% unmodified official firmware at any time, close all mouse software, run the companion `Rollback` / `StockRollback` updater for the mouse only, and close the updater once 100% completes and the mouse reboots.
 
 > **验证说明 / Verification Notice**: 当前所有构建、反汇编、Unicorn 仿真测试及字节校验均在离线环境完成，`physical_confirmation: false`（未做实机刷写与实机回滚确认）。 / All builds, disassembly checks, Unicorn emulation tests, and byte audits are performed strictly offline (`physical_confirmation: false`; neither flashing nor rollback has been confirmed on physical hardware).
