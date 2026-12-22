@@ -4,6 +4,7 @@ MEMORY
     SLOT_T02 (rwx) : ORIGIN = 0x20022478, LENGTH = 800   /* Flash 0x18150..0x18470 */
     SLOT_T03 (rwx) : ORIGIN = 0x200228B8, LENGTH = 812   /* Flash 0x18590..0x188BC */
     SLOT_T04 (rwx) : ORIGIN = 0x20022D04, LENGTH = 810   /* Flash 0x189DC..0x18D06 */
+    SLOT_T05 (rwx) : ORIGIN = 0x20023168, LENGTH = 784   /* Flash 0x18E40..0x19150 */
 }
 
 SECTIONS
@@ -29,6 +30,11 @@ SECTIONS
     {
         KEEP(*(.text.pll))
     } > SLOT_T04
+
+    .text.aux : ALIGN(4)
+    {
+        KEEP(*(.text.aux))
+    } > SLOT_T05
 
     /DISCARD/ :
     {

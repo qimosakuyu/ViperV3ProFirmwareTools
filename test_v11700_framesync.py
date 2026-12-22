@@ -155,20 +155,25 @@ class ViperV3PUnicornHarness:
             if self.inject_t4_reset_on_spi:
                 self.t4_us = 0  # simulate TIMER0.CC[0] clearing TIMER4 mid-SPI!
             tx = bytes(uc.mem_read(self.spim3_tx_ptr, self.spim3_tx_cnt))
+            is_write = bool(tx[0] & 0x80) and len(tx) > 1
             reg = tx[0] & 0x7F
             val = tx[1] if len(tx) > 1 else 0
             fail = self.inject_spi_timeout_all or (self.inject_spi_timeout_reg == reg)
             if fail:
                 self.spim3_ev_end = 0
-                self.spi_log.append((self.sensor_bank, reg, val, False))
+                if is_write:
+                    self.spi_log.append((self.sensor_bank, reg, val, False))
             else:
-                self.t4_us += 1
                 self.spim3_ev_end = 1
-                self.spi_log.append((self.sensor_bank, reg, val, True))
-                if reg == 0x7F:
-                    self.sensor_bank = val
+                if is_write:
+                    self.t4_us += 1
+                    self.spi_log.append((self.sensor_bank, reg, val, True))
+                    if reg == 0x7F:
+                        self.sensor_bank = val
+                    elif self.sensor_bank == 0x07 and reg == 0x42:
+                        self.sensor_p = val
                 elif self.sensor_bank == 0x07 and reg == 0x42:
-                    self.sensor_p = val
+                    uc.mem_write(0x2000E000, bytes([self.sensor_p]))
 
     def _on_mmio_read(self, uc, access, address, size, value, user_data):
         if address == 0x40006100:
@@ -680,6 +685,7 @@ def main(results=None):
     for bad_t in (145, 395):
         h26 = ViperV3PUnicornHarness(exe)
         h26.mu.mem_write(0x2000020A, bytes([0x0C]))
+        h26.sensor_p = 0x25
         h26.set_wireless_state(transport=1, rf_state=3, rate=1, half_slot=0, tbase=500)
         h26.send_0b86(bytes([0x10, 0x41, 18, 0, 0, 6]))
         h26.trigger_motion_edge(2)
@@ -700,6 +706,7 @@ def main(results=None):
     for mid, expect_p in ((0x0B, 0x14), (0x0C, 0x25)):
         h27 = ViperV3PUnicornHarness(exe)
         h27.mu.mem_write(0x2000020A, bytes([mid]))
+        h27.sensor_p = expect_p
         h27.set_wireless_state(transport=1, rf_state=3, rate=1, half_slot=0, tbase=500)
         h27.send_0b86(bytes([0x10, 0x41, 18, 0, 0, 6]))
         h27.trigger_motion_edge(2)
@@ -715,6 +722,7 @@ def main(results=None):
     for off_flag, expect_latch_after in ((0x00, True), (0x04, False)):
         h28 = ViperV3PUnicornHarness(exe)
         h28.mu.mem_write(0x2000020A, bytes([0x0C]))
+        h28.sensor_p = 0x25
         h28.set_wireless_state(transport=1, rf_state=3, rate=1, half_slot=0, tbase=500)
         h28.send_0b86(bytes([0x10, 0x41, 18, 0, 0, 6]))
         h28.trigger_motion_edge(2)
@@ -742,6 +750,7 @@ def main(results=None):
     for fail_mode in ("busy", "timeout"):
         h29 = ViperV3PUnicornHarness(exe)
         h29.mu.mem_write(0x2000020A, bytes([0x0C]))
+        h29.sensor_p = 0x25
         h29.set_wireless_state(transport=1, rf_state=3, rate=1, half_slot=0, tbase=500)
         h29.send_0b86(bytes([0x10, 0x41, 18, 0, 0, 6]))
         h29.trigger_motion_edge(2)
@@ -843,7 +852,7 @@ def main(results=None):
         hh.call_thumb(0x20022018)
 
     def start(hh, mode, rate):
-        hh.mu.mem_write(0x2000020A, bytes([mode]))
+        hh.mu.mem_write(0x2000020A, bytes([mode])); hh.sensor_p = 0x14 if ((0x0924 >> mode) & 1) else (0x25 if mode in (0x0C, 0x0D) else 0x28)
         hh.set_wireless_state(rate=rate, half_slot=int(rate == 2))
         hh.send_0b86(bytes([16, 0x4D, 18, 0, 0, 6]))
         tick(hh, 20)
@@ -958,7 +967,7 @@ def main(results=None):
         for ppm in (-2000, 2000, -3000, 3000):
             for initial in (17.0, 0.0, 31.25):
                 hh = ViperV3PUnicornHarness(exe)
-                hh.mu.mem_write(0x2000020A, bytes([mode]))
+                hh.mu.mem_write(0x2000020A, bytes([mode])); hh.sensor_p = 0x14 if ((0x0924 >> mode) & 1) else (0x25 if mode in (0x0C, 0x0D) else 0x28)
                 hh.set_wireless_state(rate=rate, half_slot=half, tbase=500)
                 hh.send_0b86(bytes([16, 0x45 if rate == 1 else 0x05, 18, 0, 0, 6]))
                 ts, observations = initial, []

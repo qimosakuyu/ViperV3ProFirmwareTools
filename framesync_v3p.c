@@ -128,6 +128,17 @@ _Static_assert(sizeof(fs_state_t) == 64, "fs_state_t must be 64 bytes");
 
 #define FS ((fs_state_t *)FS_STATE_VA)
 
+/* Independent 4-byte 07:42 pre-takeover snapshot slot right after fs_state_t */
+#define FS_SNAP_VA    (FS_STATE_VA + 64U)
+#define FS_SNAP_MAGIC 0x5AU
+typedef struct {
+    uint8_t magic;
+    uint8_t valid;
+    uint8_t mode;
+    uint8_t orig_p;
+} fs_snap_t;
+#define FS_SNAP ((volatile fs_snap_t *)FS_SNAP_VA)
+
 /* ---- Inline Primitives ---- */
 static inline uint32_t fs_irq_save(void) {
     uint32_t primask;
@@ -260,7 +271,7 @@ static uint32_t fs_restore_bank0_locked(fs_state_t *s) {
     return r_b0;
 }
 
-__attribute__((section(".text.spi"), noinline))
+__attribute__((section(".text.aux"), noinline))
 static uint32_t fs_recover_bank0_atomic(void) {
     fs_state_t *s = FS;
     if (!fs_is_safe_window()) {
@@ -281,6 +292,64 @@ static uint32_t fs_recover_bank0_atomic(void) {
     return (r_b0 == 1U) ? FS_WR_OK : FS_WR_FAULT;
 }
 
+__attribute__((section(".text.aux"), noinline))
+static uint32_t fs_spi_rd1_locked(uint8_t reg, uint8_t *out) {
+    uint32_t ok = 0U;
+    uint32_t saved_inten = SPIM3_INTENSET & 0x40U;
+
+    SPIM3_INTENCLR = 0x40U;
+    SPIM3_EVENTS_END = 0U;
+    SPIM3_EVENTS_STOP = 0U;
+
+    STK_SPI_TX_BUF[0] = (uint8_t)(reg & 0x7FU);
+    SPIM3_TXD_PTR = (uint32_t)STK_SPI_TX_BUF;
+    SPIM3_TXD_MAXCNT = 1U;
+    SPIM3_RXD_PTR = (uint32_t)STK_SPI_RX_BUF;
+    SPIM3_RXD_MAXCNT = 0U;
+
+    CALL_GPIO_OUTCLR(PIN_SPIM3_CSN);
+    SPIM3_TASKS_START = 1U;
+    for (uint32_t spins = 600U; spins; spins--) {
+        if (SPIM3_EVENTS_END) { ok = 1U; break; }
+    }
+    if (ok) {
+        ok = 0U;
+        CALL_DELAY_US(2U); /* t_SRAD */
+        SPIM3_EVENTS_END = 0U;
+        STK_SPI_TX_BUF[0] = 0xFFU;
+        SPIM3_TXD_MAXCNT = 1U;
+        SPIM3_RXD_MAXCNT = 1U;
+        SPIM3_TASKS_START = 1U;
+        for (uint32_t spins = 600U; spins; spins--) {
+            if (SPIM3_EVENTS_END) { ok = 1U; break; }
+        }
+    }
+    if (!ok) {
+        uint32_t stopped = 0U;
+        SPIM3_TASKS_STOP = 1U;
+        for (uint32_t s2 = 200U; s2; s2--) {
+            if (SPIM3_EVENTS_STOP) { stopped = 1U; break; }
+        }
+        if (!stopped) {
+            FS->dma_wait = (uint8_t)(saved_inten | 1U);
+            saved_inten = 0U;
+            ok = 2U;
+        }
+    } else {
+        *out = STK_SPI_RX_BUF[0];
+    }
+
+    SPIM3_EVENTS_END = 0U;
+    (void)SPIM3_EVENTS_END;
+    CALL_DELAY_US(1U);
+    CALL_GPIO_OUTSET(PIN_SPIM3_CSN);
+    CALL_DELAY_US(3U);
+
+    NVIC_ICPR1 = (1U << 15);
+    if (saved_inten) { SPIM3_INTENSET = saved_inten; }
+    return ok;
+}
+
 __attribute__((section(".text.spi"), noinline))
 uint32_t fs_write_p_atomic(uint8_t p_val, uint32_t is_restore) {
     fs_state_t *s = FS;
@@ -291,6 +360,15 @@ uint32_t fs_write_p_atomic(uint8_t p_val, uint32_t is_restore) {
     s->bank_unknown = 1U;
     if (fs_spi_wr2_locked(0x7FU, 0x07U) == 1U) {
         if (!is_restore) {
+            if (!s->dirty_p) {
+                uint8_t orig = 0U;
+                if (fs_spi_rd1_locked(0x42U, &orig) == 1U && orig >= 8U && orig <= 250U) {
+                    FS_SNAP->magic = FS_SNAP_MAGIC;
+                    FS_SNAP->mode = STK_SENSOR_MODE;
+                    FS_SNAP->orig_p = orig;
+                    FS_SNAP->valid = 1U;
+                }
+            }
             s->dirty_p = 1U;
         }
         uint32_t r_p = fs_spi_wr2_locked(0x42U, p_val);
@@ -327,7 +405,7 @@ uint32_t fs_hw_arm(fs_state_t *s, uint32_t arm) {
     return 0U;
 }
 
-__attribute__((section(".text.pll"), noinline))
+__attribute__((section(".text.aux"), noinline))
 void fs_init_defaults(fs_state_t *s) {
     uint32_t *p = (uint32_t *)s;
     for (uint32_t i = 16U; i; ) {
@@ -432,7 +510,7 @@ static void fs_note_fault(fs_state_t *s) {
     }
 }
 
-__attribute__((section(".text.hot"), noinline))
+__attribute__((section(".text.aux"), noinline))
 static void fs_run_restore_step(fs_state_t *s) {
     if (!fs_is_safe_window()) {
         return;
@@ -449,9 +527,12 @@ static void fs_run_restore_step(fs_state_t *s) {
         return;
     }
     uint8_t mode = STK_SENSOR_MODE;
-    uint8_t stock_p = fs_is_d2_mode(mode) ? 0x14U : ((mode == 0x0CU || mode == 0x0DU) ? 0x25U : STOCK_P_REG);
+    uint8_t stock_p = (FS_SNAP->magic == FS_SNAP_MAGIC && FS_SNAP->valid && FS_SNAP->mode == mode)
+        ? FS_SNAP->orig_p
+        : (fs_is_d2_mode(mode) ? 0x14U : ((mode == 0x0CU || mode == 0x0DU) ? 0x25U : STOCK_P_REG));
     uint32_t rc = fs_write_p_atomic(stock_p, 1U);
     if (rc == FS_WR_OK) {
+        FS_SNAP->valid = 0U;
         s->cur_p = 0xFFU;
         /* OFF+RESET may have arrived in a forbidden 8K slot. Only a
            completed stock write may honour its deferred clear request. */

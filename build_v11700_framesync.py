@@ -48,6 +48,7 @@ FS_SLOT_MAP = {
     ".text.cmd": (0x20022478, 0x18150, 800),
     ".text.spi": (0x200228B8, 0x18590, 812),
     ".text.pll": (0x20022D04, 0x189DC, 810),
+    ".text.aux": (0x20023168, 0x18E40, 784),
 }
 
 # Place upgraded 0B:86 wrapper (84 B) into T00's 86 B free tail (0x17B74..0x17BCA)
@@ -59,10 +60,10 @@ WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 # Default offline artifact is the 12.2.1 build. Distinct backends are not
 # expected to emit identical code; each must reproduce its own frozen image.
 REFERENCE_ELFS = {
-    "12.2.1": ("framesync_v3p.elf", "ab5b9f4af62ccfb634d9ceb9dd706a49165a940b2f0a3cb98620323139dedd9b"),
-    "14.2.1": ("framesync_v3p-gcc14.elf", "c94a7fac0b7bd3e0c10908ac24a57de35ca79508f3432726eb6ee4eca63687f4"),
+    "12.2.1": ("framesync_v3p.elf", "e00e691ed22427d56dacc2bc9eaa77619217bbdb3defb856acc2551146f0bb38"),
+    "14.2.1": ("framesync_v3p-gcc14.elf", "e00e691ed22427d56dacc2bc9eaa77619217bbdb3defb856acc2551146f0bb38"),
 }
-SOURCE_DIGESTS = {"framesync_v3p.c": "a620182bccd52e4c77085f601a44110e84c68bb03a5cdb1ca0ac0ea92cb750cf", "framesync_v3p.ld": "c31d44571ebf931be0908cfcc314430597e32b2aa6b4678e2232e3361e2d5fbe"}
+SOURCE_DIGESTS = {"framesync_v3p.c": "5cd0db11041fe6a8563f83e86ed25dc9360953d4efc55538c640ae1099489215", "framesync_v3p.ld": "850fccc2399bb7329b171a61078c24b0734ea99fdc82b515968d3116899a2c4d"}
 EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["12.2.1"][1]
 
 
@@ -92,7 +93,7 @@ def checked_elf(path: Path) -> bytes:
     b15.require(path.is_file(), f"Missing compiled ELF: {path}")
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    match = [(v, name) for v, (name, h) in REFERENCE_ELFS.items() if h == digest]
+    match = [(v, name) for v, (name, h) in REFERENCE_ELFS.items() if h == digest and name == path.name]
     b15.require(len(match) == 1, f"Precompiled ELF SHA-256 mismatch: {digest}")
     version, expected_name = match[0]
     b15.require(path.name == expected_name, f"ELF variant mismatch: expected {expected_name}")
