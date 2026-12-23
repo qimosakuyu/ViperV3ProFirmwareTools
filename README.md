@@ -10,9 +10,9 @@
 
 [打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00-r4 实验发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/blob/main/README.md#高级传感器逐档说明)
 
-## v1.17.00-r3c · 硬件帧同步实验版 / Experimental Frame Sync
+## v1.17.00-r3c · 鼠标端闭环帧同步实验版 / Experimental Mouse-Side Frame Sync
 
-目标是让传感器的运动采样尽量靠近无线取数时刻。固件让 nRF52840 的 GPIOTE、PPI 和 TIMER4 记录运动边沿，用无线读取**开始时刻**作参考，微调传感器的帧周期。默认目标是提前 18 µs，**不是实测延迟或性能提升**。实际提前量、运行功耗和无线稳定性仍需硬件测量。
+> **重要原理边界（不误导）**：本工具**只修改鼠标端固件（Dev2），完全不改动接收器（Dongle / Dev1）固件**。它不是“接收器发硬触发信号”的双端硬件帧同步，而是**鼠标端单端硬件闭环锁相**——利用鼠标主控 nRF52840 的 `GPIOTE + PPI + TIMER4` 记录传感器运动边沿，以接收器已建立的 2.4G 无线读取**开始时刻**作参考，微调传感器 `07:42` 帧周期。默认目标是提前 18 µs，**不是实测延迟或性能提升**。实际提前量、运行功耗和无线稳定性仍需硬件测量；接收器端 100% 保持原厂固件不变。
 
 - **冷启动关闭。** 通过 [RazerConfig 的帧同步页](https://github.com/qimosakuyu/RazerConfig/releases/latest)主动开启。常规模式覆盖 1K、2K、4K；8K 另外勾选。8K 无线运行时，仅在每个 500 µs 宏槽的第 0、2 子槽评估同步，写入另受安全窗口限制。
 - **按传感器模式选择步进。** 分开处理 D=1 和 D=2，避免在低 DPI 档位套用另一种步进。丢边达到阈值后冻结积分，连续收到 4 个有效边沿后退出保持。
