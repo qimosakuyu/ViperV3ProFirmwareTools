@@ -22,11 +22,11 @@
 
 不同编译器生成不同指令与布局。不得跨版本混用参考 ELF，或仅以版本字符串相同判定固件相同。严禁扩大 SRAM 槽位。以下为复现目标，不替代本机验证。
 
-|ARM GCC|参考文件|hot / cmd / spi / pll (B)|总计|
+|ARM GCC|参考文件|hot / cmd / spi / pll / aux (B)|总计|
 |---|---|---|---|
-|12.2.1|framesync_v3p.elf|832 / 788 / 812 / 808|3240|
-|14.2.1|framesync_v3p-gcc14.elf|828 / 794 / 812 / 804|3238|
-|各上限|固定链接布局|832 / 800 / 812 / 810|3254|
+|12.2.1（当前与 14.2.1 统一）|framesync_v3p.elf|720 / 784 / 744 / 724 / 752|3724|
+|14.2.1|framesync_v3p-gcc14.elf|720 / 784 / 744 / 724 / 752|3724|
+|各上限|固定链接布局（5 槽位）|832 / 800 / 812 / 810 / 784|4038|
 
 ## 行为要求
 
@@ -39,8 +39,7 @@ T38 分开模拟切有线、仅 RF 停用、两者同时发生，覆盖两种 8K
 下表包含自备输入及本地生成文件的校验值，不代表这些程序随包分发。
 
     official.exe  80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332
-    framesync_v3p.elf  6b3ba4043aab369b98bc76ad50ade1434e3d1bc2be1fef321ac5d2d67f738be6
-    framesync_v3p-gcc14.elf  accdaa487806fb302fb908d1d93570d14861b10c1ce260bfbedd734841983576
-    12.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  54e685ea72560d087c835af7238a0476f054fec48bc241f47c789648aaa59437
-    14.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  4d967971e3c2f445e98d98b4cf485dd76780d97aab56f79a446dd3b34b709b92
+    framesync_v3p.elf  cd4d08c973588a0c8f6806e9907f2d2e10b6531daca9712fe13d00ddb4f956c3
+    framesync_v3p-gcc14.elf  cd4d08c973588a0c8f6806e9907f2d2e10b6531daca9712fe13d00ddb4f956c3
+    14.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  de888714ac7550b166c155371960bde30c4aa9ba257655f7ace646e6a58aa137
     ViperV3Pro_Official_Stock_v1.14.00_Rollback.exe  00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb
