@@ -1088,8 +1088,27 @@ def main(results=None):
         skipped = 1
         print("[SKIP] T41: arm-none-eabi-gcc not on PATH; fresh build not verified")
 
-    assert len(passed) + skipped == 41
-    print(f"SUMMARY PASS={len(passed)} SKIP={skipped} FAIL=0 TOTAL=41")
+    # T42 (L3 auth fingerprint regression): 0B:86 op=0x1F returns 17B XOR-obfuscated fingerprint with 0 SPI & 0 plaintext
+    hh42 = ViperV3PUnicornHarness(exe)
+    hh42.spi_log.clear()
+    st42, r42 = hh42.send_0b86(bytes([0x1F]) + b"\xAA" * 16)
+    expected_fp_body = bytes.fromhex("5359013371696d6f73616b757975")
+    assert st42 == 2, f"T42 status={st42}"
+    assert r42[0] == 0xAA, f"T42 args[0]=0x{r42[0]:02X}"
+    assert bytes(r42[1:15]) == expected_fp_body, f"T42 body={bytes(r42[1:15]).hex()}"
+    assert r42[15] == 0x87 and r42[16] == 0x38, f"T42 csum=({r42[15]:#x}, {r42[16]:#x})"
+    assert len(hh42.spi_log) == 0, f"T42 unexpected SPI tx: {len(hh42.spi_log)}"
+    fs_after1 = bytes(hh42.mu.mem_read(FS_STATE_VA, 64))
+    st42b, r42b = hh42.send_0b86(bytes([0x1F]) + b"\x00" * 16)
+    assert st42b == 2 and bytes(r42b[:17]) == bytes(r42[:17])
+    assert bytes(hh42.mu.mem_read(FS_STATE_VA, 64)) == fs_after1
+    needle = bytes.fromhex("71696d6f73616b757975")
+    assert needle not in (HERE / "framesync_v3p-gcc14.elf").read_bytes(), "Plaintext fingerprint in ELF"
+    assert needle not in Path(exe).read_bytes(), "Plaintext fingerprint in preview EXE"
+    record("[PASS] T42: 0B:86 op=0x1F auth fingerprint (17B + checksum + 0 SPI + 0 plaintext)")
+
+    assert len(passed) + skipped == 42
+    print(f"SUMMARY PASS={len(passed)} SKIP={skipped} FAIL=0 TOTAL=42")
     if skipped and opts.release:
         raise SystemExit("Release gate blocked: T41 skipped")
 
@@ -1099,5 +1118,5 @@ if __name__ == "__main__":
     try:
         main(completed)
     except Exception:
-        print(f"SUMMARY PASS={len(completed)} SKIP=0 FAIL=1 NOT_RUN={40-len(completed)} TOTAL=41")
+        print(f"SUMMARY PASS={len(completed)} SKIP=0 FAIL=1 NOT_RUN={41-len(completed)} TOTAL=42")
         raise

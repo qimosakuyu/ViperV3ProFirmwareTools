@@ -60,10 +60,10 @@ WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 # Default offline artifact is the 12.2.1 build. Distinct backends are not
 # expected to emit identical code; each must reproduce its own frozen image.
 REFERENCE_ELFS = {
-    "12.2.1": ("framesync_v3p.elf", "c605a6752ae28a38a1c8b9440108ca967ad630cf8d233404f32b6c8ec4385bcc"),
-    "14.2.1": ("framesync_v3p-gcc14.elf", "c605a6752ae28a38a1c8b9440108ca967ad630cf8d233404f32b6c8ec4385bcc"),
+    "12.2.1": ("framesync_v3p.elf", "cefe216274d3cd9995a078ef4be5ea134312a8f22224864a0c344f0eb3ebda4d"),
+    "14.2.1": ("framesync_v3p-gcc14.elf", "cefe216274d3cd9995a078ef4be5ea134312a8f22224864a0c344f0eb3ebda4d"),
 }
-SOURCE_DIGESTS = {"framesync_v3p.c": "0d54f04856f0c68d30af8a9394df11c69f566b4d6bf8e8fec34d02d629df6802", "framesync_v3p.ld": "850fccc2399bb7329b171a61078c24b0734ea99fdc82b515968d3116899a2c4d"}
+SOURCE_DIGESTS = {"framesync_v3p.c": "e67f7284bb9a777f15b5f5196f86a62696aa1febd3ab813b5f5a6277cda6053c", "framesync_v3p.ld": "850fccc2399bb7329b171a61078c24b0734ea99fdc82b515968d3116899a2c4d"}
 EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["12.2.1"][1]
 
 
@@ -365,17 +365,12 @@ def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bo
             k, _ = va_to_line[base_va + i]
             lines_to_update.add(k)
 
+    line_start_va = {lk: idx_va for idx_va, (lk, lidx) in va_to_line.items() if lidx == 0}
     for k in sorted(lines_to_update):
         orig_s = entries[k]["val"]
         raw_rec = bytearray.fromhex(orig_s[1:])
         rec_len = raw_rec[0]
-        rec_addr = (raw_rec[1] << 8) | raw_rec[2]
-        # Find base ext_addr for this line by locating any VA mapped to (k, 0)
-        line_va = None
-        for idx_va, (lk, lidx) in va_to_line.items():
-            if lk == k and lidx == 0:
-                line_va = idx_va
-                break
+        line_va = line_start_va.get(k)
         b15.require(line_va is not None, f"Cannot resolve VA for {k}")
         for j in range(rec_len):
             raw_rec[4 + j] = dev2[line_va + j - base_va]

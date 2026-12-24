@@ -658,7 +658,28 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
     return 1U;
 }
 
-__attribute__((section(".text.cmd"), noinline))
+__attribute__((section(".text.aux"), noinline))
+static void fs_auth_fingerprint(uint8_t *args) {
+    typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
+    typedef uint16_t __attribute__((aligned(1), may_alias)) u16_ua;
+    uint8_t raw[14];
+    *(u32_ua *)&raw[0]  = 0x695B0309U;
+    *(u32_ua *)&raw[4]  = 0x3537332BU;
+    *(u32_ua *)&raw[8]  = 0x2F313B29U;
+    *(u16_ua *)&raw[12] = 0x2F23U;
+    uint8_t x = 0xA5U;
+    uint8_t sum = 0U;
+    for (uint32_t i = 0U; i < 14U; i++) {
+        uint8_t b = (uint8_t)(raw[i] ^ 0x5AU);
+        args[1U + i] = b;
+        x = (uint8_t)(x ^ b);
+        sum = (uint8_t)(sum + b);
+    }
+    args[15] = x;
+    args[16] = sum;
+}
+
+__attribute__((section(".text.aux"), noinline))
 static uint8_t fs_calc_ft_us(uint8_t p_nom, uint32_t d2) {
     uint32_t sh = 2U - d2;
     uint32_t ft = ((uint32_t)p_nom * 5U + sh) >> sh;
@@ -879,6 +900,11 @@ uint32_t fs_cmd_handler(uint8_t *args) {
         typedef uint32_t __attribute__((aligned(1), may_alias)) u32_ua;
         *(u32_ua *)&s->min_err_us = 0x80007FFFU;
         *(u32_ua *)&s->adjust_cnt = 0U;
+        goto ok_ret;
+    }
+
+    if (op == 0x1FU) {
+        fs_auth_fingerprint(args);
         goto ok_ret;
     }
 
