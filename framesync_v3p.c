@@ -150,6 +150,18 @@ static inline void fs_irq_restore(uint32_t primask) {
     __asm__ volatile ("msr primask, %0\n" :: "r"(primask) : "memory");
 }
 
+static inline uint32_t fs_try_acquire_busy(fs_state_t *s) {
+    uint32_t pm = fs_irq_save();
+    uint32_t acquired = 0U;
+    if (!s->busy) {
+        s->busy = 1U;
+        acquired = 1U;
+    }
+    __asm__ volatile ("" ::: "memory");
+    fs_irq_restore(pm);
+    return acquired;
+}
+
 __attribute__((section(".text.spi"), noinline))
 static uint32_t fs_is_d2_mode(uint8_t mode) {
     return (mode < 16U) ? ((0x0924U >> mode) & 1U) : 0U;
@@ -696,11 +708,11 @@ void fs_post_burst_hook(void) {
 
     /* P0-01: Isolate stock Bank-0 motion_burst_poll whenever Bank-0 is unconfirmed */
     if (valid && s->bank_unknown) {
-        if (s->busy) return;
-        s->busy = 1U;
+        if (!fs_try_acquire_busy(s)) return;
         if (fs_recover_bank0_atomic() == FS_WR_FAULT) {
             fs_note_fault(s);
         }
+        __asm__ volatile ("" ::: "memory");
         s->busy = 0U;
         if (s->bank_unknown) {
             s->flags |= FS_FLAG_RESTORE_PENDING;
@@ -721,11 +733,9 @@ void fs_post_burst_hook(void) {
     }
     CALL_MOTION_BURST_POLL();
 
-    if (!valid || s->busy) {
+    if (!valid || !fs_try_acquire_busy(s)) {
         return;
     }
-    s->busy = 1U;
-    __asm__ volatile ("" ::: "memory");
 
     /* P1-01..04: Unified restore branch runs BEFORE OFF / FAULT / bypass early returns */
     if (s->restore_pending) {
