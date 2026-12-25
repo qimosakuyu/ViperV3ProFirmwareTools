@@ -41,5 +41,5 @@ T38 分开模拟切有线、仅 RF 停用、两者同时发生，覆盖两种 8K
     official.exe  80dc13b70ac93d96cbe3a9af240d211acd2e12d2f798615fe157060c4d59a332
     framesync_v3p.elf  e38b6d1423b00effbcf236158916e185ae7cd03ada17281b07058fd317820236
     framesync_v3p-gcc14.elf  e38b6d1423b00effbcf236158916e185ae7cd03ada17281b07058fd317820236
-    14.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  de888714ac7550b166c155371960bde30c4aa9ba257655f7ace646e6a58aa137
+    14.2.1 / ViperV3Pro_v1.17.00_framesync_preview.exe  aee9246dd2332b752f74405bf72d0ff2b95953fa4e66c182456bac3553a9d8df
     ViperV3Pro_Official_Stock_v1.14.00_Rollback.exe  00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb

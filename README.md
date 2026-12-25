@@ -24,9 +24,9 @@
 
 [中文构建说明、内存布局与逐版本 SHA-256](README_ZH.md) · [上一版 r3b](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.17.00-r3b)
 
-自备原版 v1.14.00_r2 输入，不要运行生成的更新器。支持 Arm GCC 12.2.1 和 14.2.1，分别固定完整 ELF。两套工具链的产物不同。无 ARM GCC 时可校验预编译文件，但第 41 项本地重编验证会被标为跳过。仓库根目录的 release-checksums.json、旧版差分工具和 GUI 属于以前版本，不是 r3c 的构建入口。
+自备原版 v1.14.00_r2 输入，不要运行生成的更新器。支持 Arm GCC 12.2.1 和 14.2.1，分别固定完整 ELF。当前默认与 GCC 14 产物已统一为同一校验值。无 ARM GCC 时可校验预编译文件，但第 41 项本地重编验证会被标为跳过。仓库根目录的 release-checksums.json、旧版差分工具和 GUI 属于以前版本，不是 r3c 的构建入口。
 
-**English:** Frame Sync is experimental, off at boot and separately opt-in at 8K. It targets an 18 µs lead relative to the start of a wireless read; this is not a measured latency reduction. The default and GCC 14 ELFs are distinct. Use a fresh copy per toolchain, Python 3.12, Unicorn 2.1.4 and your own original v1.14.00_r2 updater named official.exe. Follow the commands in [the build guide](README_ZH.md). The strict local test requires Arm GCC 12.2.1 or 14.2.1. No physical flashing, rollback, RF or battery validation was performed. Do not run the generated updaters.
+**English:** Frame Sync is experimental, off at boot and separately opt-in at 8K. It targets an 18 µs lead relative to the start of a wireless read; this is not a measured latency reduction. The default and GCC 14 ELFs currently share the same verified hash. Use a fresh copy per toolchain, Python 3.12, Unicorn 2.1.4 and your own original v1.14.00_r2 updater named official.exe. Follow the commands in [the build guide](README_ZH.md). The strict local test requires Arm GCC 12.2.1 or 14.2.1. No physical flashing, rollback, RF or battery validation was performed. Do not run the generated updaters.
 
 ## v1.16.00-r4 毒蝰 V3 Pro 专属功能与取舍
 
