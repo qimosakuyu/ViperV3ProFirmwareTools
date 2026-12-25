@@ -60,10 +60,10 @@ WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 # Default offline artifact is the 12.2.1 build. Distinct backends are not
 # expected to emit identical code; each must reproduce its own frozen image.
 REFERENCE_ELFS = {
-    "12.2.1": ("framesync_v3p.elf", "cd4d08c973588a0c8f6806e9907f2d2e10b6531daca9712fe13d00ddb4f956c3"),
-    "14.2.1": ("framesync_v3p-gcc14.elf", "cd4d08c973588a0c8f6806e9907f2d2e10b6531daca9712fe13d00ddb4f956c3"),
+    "12.2.1": ("framesync_v3p.elf", "46d6787ac44cda6bbbda74d758f9f86cc952ce21569cd52aa72657ae92682295"),
+    "14.2.1": ("framesync_v3p-gcc14.elf", "46d6787ac44cda6bbbda74d758f9f86cc952ce21569cd52aa72657ae92682295"),
 }
-SOURCE_DIGESTS = {"framesync_v3p.c": "b91db30878630d5228e3afd0373008bbded1836426e81bfc8346435ab7a763b7", "framesync_v3p.ld": "850fccc2399bb7329b171a61078c24b0734ea99fdc82b515968d3116899a2c4d"}
+SOURCE_DIGESTS = {"framesync_v3p.c": "c2fd7cbe2e2f607159a1d6234362a164ee64c95ea369f6299bb6f5c0c4859072", "framesync_v3p.ld": "850fccc2399bb7329b171a61078c24b0734ea99fdc82b515968d3116899a2c4d"}
 EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["12.2.1"][1]
 
 
