@@ -374,7 +374,12 @@ uint32_t fs_write_p_atomic(uint8_t p_val, uint32_t is_restore) {
         if (!is_restore) {
             if (!s->dirty_p) {
                 uint8_t orig = 0U;
-                if (fs_spi_rd1_locked(0x42U, &orig) == 1U && orig >= 8U && orig <= 250U) {
+                uint32_t r_rd = fs_spi_rd1_locked(0x42U, &orig);
+                if (r_rd == 2U || s->dma_wait) {
+                    fs_unlock_spi();
+                    return FS_WR_FAULT;
+                }
+                if (r_rd == 1U && orig >= 8U && orig <= 250U) {
                     FS_SNAP->magic = FS_SNAP_MAGIC;
                     FS_SNAP->mode = STK_SENSOR_MODE;
                     FS_SNAP->orig_p = orig;
