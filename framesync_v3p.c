@@ -188,7 +188,7 @@ static int fs_try_lock_spi(void) {
     return (res == 0);
 }
 
-static inline void fs_unlock_spi(void) {
+static inline __attribute__((always_inline)) void fs_unlock_spi(void) {
     if (FS->dma_wait) return;
     __asm__ volatile ("dmb" ::: "memory");
     *STK_SPI_BUSY_ADDR = 0;
@@ -292,6 +292,7 @@ static uint32_t fs_recover_bank0_atomic(void) {
     if (s->dma_wait) {
         if (!SPIM3_EVENTS_STOP) return FS_WR_BUSY;
         /* The failed transaction still owns the stock lock. */
+        SPIM3_EVENTS_STOP = 0U;
         SPIM3_EVENTS_END = 0U;
         NVIC_ICPR1 = 1U << 15;
         SPIM3_INTENSET = s->dma_wait & 0x40U;
@@ -320,6 +321,7 @@ static uint32_t fs_spi_rd1_locked(uint8_t reg, uint8_t *out) {
     SPIM3_RXD_MAXCNT = 0U;
 
     CALL_GPIO_OUTCLR(PIN_SPIM3_CSN);
+    __asm__ volatile ("dmb" ::: "memory");
     SPIM3_TASKS_START = 1U;
     for (uint32_t spins = 600U; spins; spins--) {
         if (SPIM3_EVENTS_END) { ok = 1U; break; }
@@ -331,6 +333,7 @@ static uint32_t fs_spi_rd1_locked(uint8_t reg, uint8_t *out) {
         STK_SPI_TX_BUF[0] = 0xFFU;
         SPIM3_TXD_MAXCNT = 1U;
         SPIM3_RXD_MAXCNT = 1U;
+        __asm__ volatile ("dmb" ::: "memory");
         SPIM3_TASKS_START = 1U;
         for (uint32_t spins = 600U; spins; spins--) {
             if (SPIM3_EVENTS_END) { ok = 1U; break; }
@@ -348,6 +351,7 @@ static uint32_t fs_spi_rd1_locked(uint8_t reg, uint8_t *out) {
             ok = 2U;
         }
     } else {
+        __asm__ volatile ("dmb" ::: "memory");
         *out = STK_SPI_RX_BUF[0];
     }
 
@@ -375,16 +379,14 @@ uint32_t fs_write_p_atomic(uint8_t p_val, uint32_t is_restore) {
             if (!s->dirty_p) {
                 uint8_t orig = 0U;
                 uint32_t r_rd = fs_spi_rd1_locked(0x42U, &orig);
-                if (r_rd == 2U || s->dma_wait) {
+                if (r_rd != 1U || s->dma_wait || orig < 8U || orig > 250U) {
                     fs_unlock_spi();
                     return FS_WR_FAULT;
                 }
-                if (r_rd == 1U && orig >= 8U && orig <= 250U) {
-                    FS_SNAP->magic = FS_SNAP_MAGIC;
-                    FS_SNAP->mode = STK_SENSOR_MODE;
-                    FS_SNAP->orig_p = orig;
-                    FS_SNAP->valid = 1U;
-                }
+                FS_SNAP->magic = FS_SNAP_MAGIC;
+                FS_SNAP->mode = STK_SENSOR_MODE;
+                FS_SNAP->orig_p = orig;
+                FS_SNAP->valid = 1U;
             }
             s->dirty_p = 1U;
         }
@@ -589,6 +591,7 @@ static uint32_t fs_step_pll(fs_state_t *s, uint32_t t_read, uint16_t slot, uint8
         return 0U;
     }
     unsigned pos = s->cursor;
+    if (pos >= phold_thr) pos = 0U;
     uint8_t *byte = &s->misses[pos >> 3];
     uint8_t bit = 1U << (pos & 7U);
     if (++pos >= phold_thr) pos = 0U;
