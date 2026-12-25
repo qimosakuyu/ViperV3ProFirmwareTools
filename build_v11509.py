@@ -101,6 +101,7 @@ def decode_ihex_entries(entries: dict, prefix: str):
             continue
         require(s.startswith(":"), f"Invalid IHEX line prefix in {k}")
         raw = bytes.fromhex(s[1:])
+        require(len(raw) >= 5 and len(raw) == 5 + raw[0], f"Bad IHEX record length in {k}")
         require((sum(raw) & 0xFF) == 0, f"Bad IHEX checksum in {k}")
         total_records += 1
         length = raw[0]
@@ -113,11 +114,14 @@ def decode_ihex_entries(entries: dict, prefix: str):
                 mem[base + i] = b
                 va_to_line[base + i] = (k, i)
         elif rtype == 0x04:
+            require(len(payload) == 2, f"Bad IHEX type 0x04 length in {k}")
             ext_addr = ((payload[0] << 8) | payload[1]) << 16
         elif rtype == 0x02:
+            require(len(payload) == 2, f"Bad IHEX type 0x02 length in {k}")
             ext_addr = ((payload[0] << 8) | payload[1]) << 4
         elif rtype == 0x01:
             break
+    require(bool(mem), f"Empty IHEX image for prefix {prefix}")
     min_a, max_a = min(mem.keys()), max(mem.keys())
     buf = bytearray(max_a - min_a + 1)
     for a, b in mem.items():

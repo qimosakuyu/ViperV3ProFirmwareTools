@@ -84,7 +84,10 @@ def build_stock_rollback(official_exe: Path, output_exe: Path, force: bool = Fal
 
     tmp_out = output_exe.with_name(f".{output_exe.name}.{os.getpid()}.tmp")
     try:
-        tmp_out.write_bytes(final_exe)
+        with open(tmp_out, "wb") as f:
+            f.write(final_exe)
+            f.flush()
+            os.fsync(f.fileno())
         rb = tmp_out.read_bytes()
         # Verify PE CheckSum, cert table (0, 0), ZIP length, and ZIP integrity
         b15.require(b15.calc_pe_checksum(rb) == struct.unpack_from("<I", rb, csum_off)[0], "PE CheckSum mismatch")

@@ -416,7 +416,10 @@ def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bo
 
     tmp_out = output_exe.with_name(f".{output_exe.name}.{os.getpid()}.tmp")
     try:
-        tmp_out.write_bytes(final_exe)
+        with open(tmp_out, "wb") as f:
+            f.write(final_exe)
+            f.flush()
+            os.fsync(f.fileno())
 
         # Independent read-back verification (PE CheckSum, cert=(0,0), ZIP CRC, Dev1/Flash1/Dev2)
         rb = tmp_out.read_bytes()
