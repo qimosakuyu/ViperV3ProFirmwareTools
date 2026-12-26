@@ -20,7 +20,7 @@
     python -B build_v11700_framesync.py --precompiled
     python -B build_v11700_framesync.py --precompiled --elf framesync_v3p-gcc14.elf
 
-不同编译器生成不同指令与布局。不得跨版本混用参考 ELF，或仅以版本字符串相同判定固件相同。严禁扩大 SRAM 槽位。以下为复现目标，不替代本机验证。
+不同编译器通常会生成不同指令与布局，不可随意跨版本混用参考 ELF，也不能仅以版本字符串相同判定固件相同（注：本预发布版已将下方两个参考文件统一为同一份经 GCC 14.2.1 校验的 ELF 快照，故二者 SHA-256 相同）。严禁扩大 SRAM 槽位。以下为复现目标，不替代本机验证。
 
 |ARM GCC|参考文件|hot / cmd / spi / pll / aux (B)|总计|
 |---|---|---|---|
