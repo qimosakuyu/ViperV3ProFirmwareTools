@@ -380,6 +380,9 @@ uint32_t fs_write_p_atomic(uint8_t p_val, uint32_t is_restore) {
                 uint8_t orig = 0U;
                 uint32_t r_rd = fs_spi_rd1_locked(0x42U, &orig);
                 if (r_rd != 1U || s->dma_wait || orig < 8U || orig > 250U) {
+                    if (fs_is_safe_window()) {
+                        (void)fs_restore_bank0_locked(s);
+                    }
                     fs_unlock_spi();
                     return FS_WR_FAULT;
                 }

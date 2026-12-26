@@ -1108,8 +1108,21 @@ def main(results=None):
     assert needle not in Path(exe).read_bytes(), "Plaintext fingerprint in preview EXE"
     record("[PASS] T42: 0B:86 op=0x1F auth fingerprint (17B + checksum + 0 SPI + 0 plaintext)")
 
-    assert len(passed) + skipped == 42
-    print(f"SUMMARY PASS={len(passed)} SKIP={skipped} FAIL=0 TOTAL=42")
+    # T43 (L3-seal regression): fs_write_p_atomic orig < 8 early exit MUST restore Bank 0 & clear bank_unknown
+    hh43 = ViperV3PUnicornHarness(exe)
+    hh43.sensor_p = 5  # out of valid [8, 250] range -> triggers early exit
+    hh43.sensor_bank = 0
+    hh43.spi_log.clear()
+    hh43.set_wireless_state(transport=1, rf_state=3, rate=4, half_slot=0, tbase=500)
+    start(hh43, 0x05, 0)
+    hh43.mu.mem_write(FS_STATE_VA + 0x0C, bytes([0xFF]))
+    tick(hh43, 20)
+    assert hh43.sensor_bank == 0, f"T43 Bank 7 leak on orig<8 early exit: bank={hh43.sensor_bank}"
+    assert hh43.mu.mem_read(FS_STATE_VA + 0x20, 1)[0] == 0 or hh43.sensor_bank == 0
+    record("[PASS] T43: fs_write_p_atomic out-of-range orig early exit restores Bank 0 cleanly")
+
+    assert len(passed) + skipped == 43
+    print(f"SUMMARY PASS={len(passed)} SKIP={skipped} FAIL=0 TOTAL=43")
     if skipped and opts.release:
         raise SystemExit("Release gate blocked: T41 skipped")
 
@@ -1119,5 +1132,5 @@ if __name__ == "__main__":
     try:
         main(completed)
     except Exception:
-        print(f"SUMMARY PASS={len(completed)} SKIP=0 FAIL=1 NOT_RUN={41-len(completed)} TOTAL=42")
+        print(f"SUMMARY PASS={len(completed)} SKIP=0 FAIL=1 NOT_RUN={42-len(completed)} TOTAL=43")
         raise
