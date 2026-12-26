@@ -1083,12 +1083,12 @@ def main(results=None):
             blob = sections[name]
             assert 0 < len(blob) <= cap
             assert h.dev2[flash - 0x10000:flash - 0x10000 + len(blob)] == blob, f"Wrong preview variant: {name}"
-        record(f"[PASS] T41: GCC {version} complete ELF and four tested preview sections match")
+        record(f"[PASS] T41: GCC {version} complete ELF and all {len(b17.FS_SLOT_MAP)} tested preview sections match")
     else:
         skipped = 1
         print("[SKIP] T41: arm-none-eabi-gcc not on PATH; fresh build not verified")
 
-    # T42 (L3 auth fingerprint regression): 0B:86 op=0x1F returns 17B XOR-obfuscated fingerprint with 0 SPI & 0 plaintext
+    # T42 (L3 auth fingerprint regression): 0B:86 op=0x1F decodes XOR-stored fingerprint to 17B reply with 0 SPI & 0 plaintext in ELF/EXE
     hh42 = ViperV3PUnicornHarness(exe)
     hh42.spi_log.clear()
     st42, r42 = hh42.send_0b86(bytes([0x1F]) + b"\xAA" * 16)
@@ -1103,7 +1103,8 @@ def main(results=None):
     assert st42b == 2 and bytes(r42b[:17]) == bytes(r42[:17])
     assert bytes(hh42.mu.mem_read(FS_STATE_VA, 64)) == fs_after1
     needle = bytes.fromhex("71696d6f73616b757975")
-    assert needle not in (HERE / "framesync_v3p-gcc14.elf").read_bytes(), "Plaintext fingerprint in ELF"
+    for elf_name in ("framesync_v3p.elf", "framesync_v3p-gcc14.elf"):
+        assert needle not in (HERE / elf_name).read_bytes(), f"Plaintext fingerprint in {elf_name}"
     assert needle not in Path(exe).read_bytes(), "Plaintext fingerprint in preview EXE"
     record("[PASS] T42: 0B:86 op=0x1F auth fingerprint (17B + checksum + 0 SPI + 0 plaintext)")
 
