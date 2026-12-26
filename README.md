@@ -38,7 +38,7 @@
 | 落地平滑、静止死区与高 DPI 平滑 | 在读回支持时分别比较落垫响应、微动门槛与高 DPI 滤波 | 滤波越轻更可能暴露抖动；不要把档位标签当作实测延迟。 |
 | 保留接收器原厂载荷 | 变更集中在鼠标 Dev2；Dev1 / Flash1 与官方输入载荷一致 | 不升级或改写无线协议，不增加接收器帧同步。连接、低电和灯效能力由原设备决定。 |
 
-**以上表格对应 `v1.16.00-r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3b。遇到刷写失败不要连续重试。
+**以上表格对应 `v1.16.00-r4` 实验补丁（不含帧同步）；如需硬件帧同步请使用上方的 `v1.17.00-r3c`。** 两者均尚未完成真机刷写、唤醒与降级回滚验收。此前 v1.15.09 的 GUI 与固定补丁保留在[旧版发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.15.09)，不要用旧 GUI 合成 r4 或 r3c。遇到刷写失败不要连续重试。
 
 > 炼狱蝰蛇 V3 有线版已移至[独立仓库](https://github.com/qimosakuyu/DeathAdderV3WiredFirmwareTools)。
 

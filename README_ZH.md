@@ -15,7 +15,7 @@
 
 ## 无 GCC 构建
 
-从下列两条中选一条，在无 ARM GCC 的新目录中运行，然后同样运行回滚构建与不带 --release 的测试。无 GCC 时普通默认构建选择 12.2.1 参考版本。预编译路径检查 C、LD、ELF 和版本文件名；源码发生变化后需先重编并重新审定参考值。
+从下列两条中选一条，在无 ARM GCC 的新目录中运行，然后同样运行回滚构建与不带 --release 的测试。无 GCC 时普通默认构建选择预编译参考件 `framesync_v3p.elf`（当前已统一为 GCC 14.2.1 快照）。预编译路径检查 C、LD、ELF 和版本文件名；源码发生变化后需先重编并重新审定参考值。
 
     python -B build_v11700_framesync.py --precompiled
     python -B build_v11700_framesync.py --precompiled --elf framesync_v3p-gcc14.elf
