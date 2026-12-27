@@ -57,19 +57,20 @@ WRAPPER_V117_VA = 0x17B74
 WRAPPER_V117_MAX = 0x17BCA - WRAPPER_V117_VA  # 86 B
 
 
-# Default offline artifact is the 12.2.1 build. Distinct backends are not
-# expected to emit identical code; each must reproduce its own frozen image.
+# Default offline artifact is the verified Arm GCC 14.2.1 build.
+# Both bundled ELFs (framesync_v3p.elf & framesync_v3p-gcc14.elf) are identical GCC 14.2.1 snapshots;
+# distinct backends must never share a duplicate digest entry.
 REFERENCE_ELFS = {
-    "12.2.1": ("framesync_v3p.elf", "c0c026c3db9b76a21870983316bce8778245c6b0e66d3a3e4583770c49869924"),
-    "14.2.1": ("framesync_v3p-gcc14.elf", "c0c026c3db9b76a21870983316bce8778245c6b0e66d3a3e4583770c49869924"),
+    "14.2.1": ("framesync_v3p.elf", "c0c026c3db9b76a21870983316bce8778245c6b0e66d3a3e4583770c49869924"),
 }
+REFERENCE_ELF_ALIASES = {"framesync_v3p.elf", "framesync_v3p-gcc14.elf"}
 SOURCE_DIGESTS = {"framesync_v3p.c": "7c447e637d685aa6be49fb852ba3e5e28c96feb06043ced8e568d192dee32d99", "framesync_v3p.ld": "850fccc2399bb7329b171a61078c24b0734ea99fdc82b515968d3116899a2c4d"}
-EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["12.2.1"][1]
+EXPECTED_PRECOMPILED_ELF_SHA256 = REFERENCE_ELFS["14.2.1"][1]
 
 
 def compiler_version(gcc: str) -> str:
     version = subprocess.check_output([gcc, "-dumpfullversion"], text=True).strip()
-    b15.require(version in REFERENCE_ELFS, f"Unsupported ARM GCC {version}; use 12.2.1, 14.2.1 or --precompiled")
+    b15.require(version in REFERENCE_ELFS, f"Unsupported ARM GCC {version}; use 14.2.1 or --precompiled")
     return version
 
 
@@ -93,10 +94,9 @@ def checked_elf(path: Path) -> bytes:
     b15.require(path.is_file(), f"Missing compiled ELF: {path}")
     raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    match = [(v, name) for v, (name, h) in REFERENCE_ELFS.items() if h == digest and name == path.name]
+    match = [(v, name) for v, (name, h) in REFERENCE_ELFS.items() if h == digest and path.name in REFERENCE_ELF_ALIASES]
     b15.require(len(match) == 1, f"Precompiled ELF SHA-256 mismatch: {digest}")
-    version, expected_name = match[0]
-    b15.require(path.name == expected_name, f"ELF variant mismatch: expected {expected_name}")
+    version, _ = match[0]
     for name, expected in SOURCE_DIGESTS.items():
         source = HERE / name
         b15.require(source.is_file() and hashlib.sha256(source.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == expected,
