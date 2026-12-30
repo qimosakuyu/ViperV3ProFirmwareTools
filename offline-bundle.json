@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "model": "ViperV3Pro",
+  "snapshot": "2026-12-30",
+  "physical_flash_verified": false,
+  "distributed_binaries": false,
+  "files": [
+    {
+      "name": "ViperV3Pro_Official_Stock_v1.14.00_Rollback.exe",
+      "bytes": 5494490,
+      "sha256": "00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb",
+      "evidence": "reference-match"
+    },
+    {
+      "name": "ViperV3Pro_v1.17.00_framesync_preview.exe",
+      "bytes": 5491254,
+      "sha256": "bc2d5e79e16e40672ba6c459549df5203bf7d1a76895485aef7203c822e270f6",
+      "evidence": "reference-match"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+00f093862c52cf16ae65b6db29328baee78d7b1f1e880c7e90a80678b58fdabb  ViperV3Pro_Official_Stock_v1.14.00_Rollback.exe
+bc2d5e79e16e40672ba6c459549df5203bf7d1a76895485aef7203c822e270f6  ViperV3Pro_v1.17.00_framesync_preview.exe
