@@ -18,6 +18,7 @@ import struct
 import sys
 import zipfile
 from pathlib import Path
+from output_guard import ensure_new_output
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_v11509 as b15
@@ -659,8 +660,8 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
     b15.require(official_path.is_file(), f"Official updater not found: {official_path}")
     if b15._is_same_target(official_path, output_path):
         raise ValueError(f"Output path must not be the same file as official input: {output_path}")
-    if output_path.exists() and not force:
-        raise FileExistsError(f"Output already exists (use --force to overwrite): {output_path}")
+    if not force:
+        ensure_new_output(output_path)
 
     orig_exe = official_path.read_bytes()
     orig_sha = hashlib.sha256(orig_exe).hexdigest()
@@ -911,7 +912,9 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
         if force:
             os.replace(tmp_path, output_path)
         else:
-            os.rename(tmp_path, output_path)
+            # Hard-link creation is atomic and fails rather than replacing an existing path.
+            os.link(tmp_path, output_path)
+            tmp_path.unlink()
         created_tmp = False
     finally:
         if created_tmp and tmp_path.exists():

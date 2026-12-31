@@ -17,8 +17,8 @@
 
 ### 2.1 本仓库实际固件能力（毒蝰 V3 Pro · PAW3950 · v1.17.00-r3c）
 
-- **实际能力**: 0B:86 实时传感器寄存器读写 + nRF52840 GPIOTE/PPI/TIMER4 硬件帧同步（op=0x10/0x11/0x12，最高 20,000 FPS 传感器采样）+ 离线 Unicorn 全路径仿真 + 完整原版回滚包。
-- **配套驱动**: RazerConfig v1.0.7+（自动识别 00C0/00C1 并解锁完整高级传感器页与帧同步页）。
+- **源码候选能力**：离线分析显示存在 0B:86 传感器寄存器访问与 nRF52840 GPIOTE/PPI/TIMER4 帧同步候选路径；最高 20,000 FPS 是参数/目标描述，不是实测性能或已验证设备能力。
+- **配套驱动源码**：RazerConfig 包含 00C0/00C1 PID 分支与相关功能页代码；实体设备自动识别、固件接受与功能可用性均为 `NOT VERIFIED`。
 - **English**: Live 0B:86 SPI register access + nRF52840 GPIOTE/PPI/TIMER4 hardware Frame Sync (up to 20,000 FPS sensor presets) + full rollback. Pair with RazerConfig v1.0.7+.
 
 ### 2.2 PAW3950 硬件帧同步与高帧率预设 / PAW3950 Hardware Frame Sync & High-FPS Presets
@@ -69,22 +69,12 @@
 - **大白话说明**: 防止传感器在慢速微调时自己悄悄换挡导致手感忽快忽慢。追求极致一致手感的玩家建议禁用降档；日常使用保持原厂即可。
 - **English Guide**: **Force Off / Disable Downshift:** Prevents internal sensor CPI divider shifts across speed transitions for uniform micro-adjustment feel (PAW3950 reg 5:0x44 bit6). **Stock:** Retains factory dynamic management.
 
-## 3. 使用说明与离线构建 / Usage & Offline Build Guide
+## 3. 离线构建与验证边界 / Offline Build & Validation Boundary
 
-### 中文构建、刷写与回滚说明
-1. **不分发预编译固件 EXE**：本仓库及 GitHub Releases 仅提供开源构建脚本与二进制差分补丁（不含雷蛇原厂闭源镜像）。请按 `README_ZH.md` 说明自行获取官方 `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe` 后在本地离线构建目标固件与官方回滚包，并核对构建脚本输出的 SHA-256。
-2. **关闭所有鼠标软件并有线直连**：刷写前请先完全退出 **Razer Synapse（雷云）**、**RazerConfig** 以及其他所有鼠标控制软件，避免占用 USB HID 通道；按更新器提示先关闭鼠标电源，再用随附 USB 线将鼠标直连电脑主板后置 USB 口（不要经过不稳定拓展坞）。
-3. **只点右侧「鼠标」更新，严禁点左侧或接收器**：打开双设备更新器后，**只选择并点击右侧的鼠标本体进行更新，绝对不要点击左侧或无线接收器（Dongle）**（本项目补丁仅修改鼠标固件，接收器固件 100% 未动）；刷写过程中切勿拔线或断电。
-4. **刷完直接关闭即可**：进度条走完 **1% → 100%** 并自动重启后，**无论界面显示「更新完成」还是重新退回「需要更新。」，都直接关闭更新器即可继续使用**（Unlock 包已同步更新内部版本号，正常应显示「更新完成」；**Rollback 官方回滚包**为保持原厂代码未改内部版本号，刷完退回「需要更新。」属正常现象）。
-5. **验证与使用**：打开配套轻量驱动 **RazerConfig**（https://github.com/qimosakuyu/RazerConfig），修改任意高级传感器项并点击「应用」，看到底部提示「已回读确认」即代表解锁固件已生效（切勿仅凭固件版本号判断是否刷成功）。
-6. **一键回滚官方原厂**：任何时候想恢复原厂固件，关闭所有鼠标软件后运行配套的 `Rollback` / `StockRollback` 官方回滚包，同样只刷鼠标端，进度走到 100% 重启后关闭更新器即可刷回离线校验一致的官方代码段（实机是否允许降级及恢复需自行验证）。
+> **仅限离线研究 / Offline research only**：本仓库没有独立真机刷写、功能读回、断电保持、无线稳定性、电池表现或官方恢复验收。生成的 Unlock/Rollback 文件均为离线研究候选，不是经验证的设备更新器。
+> **不要运行候选 EXE，不要连接设备刷写、降级或恢复，不要执行 USB/HID 写操作。**
+> Do not run generated candidates or use them to flash, downgrade, recover, or write to USB/HID devices.
 
-### English Offline Build, Flashing & Rollback Guide
-1. **No Prebuilt Firmware EXEs Distributed**: This repository and GitHub Releases distribute open-source build scripts and binary diff patches only (no proprietary Razer firmware binaries). Follow `README.md` to obtain the official `ViperV3Pro_00C100C0_FirmwareUpdater_v1.14.00_r2.exe`, build the target updater and rollback package locally offline, and verify the SHA-256 output.
-2. **Close all mouse software & connect wired directly**: Fully exit **Razer Synapse**, **RazerConfig**, and any other mouse utilities before flashing. Power the mouse off if prompted, then plug it directly into a motherboard rear USB port with the stock USB cable (avoid unstable USB hubs).
-3. **Update the right-side Mouse tab ONLY — NEVER touch the left/Dongle side**: On dual-device updaters, **only select and update the mouse on the right; never click Update on the left/dongle side** (patches modify mouse firmware only; dongle firmware is 100% untouched). Never unplug during flashing.
-4. **Close the updater once 100% finishes**: After progress runs **1% → 100%** and the mouse reboots, **close the updater regardless of whether it says "Update Complete" or loops back to "Update Required"** (The Unlock build bumps internal version bytes and should show "Update Complete"; the **Rollback** package keeps unmodified stock version bytes, so looping back to "Update Required" after rollback is normal.)
-5. **Verify & configure**: Open **RazerConfig** (https://github.com/qimosakuyu/RazerConfig), apply an advanced sensor setting, and confirm readback verification succeeds (do not rely on the displayed firmware version alone).
-6. **Stock Rollback**: To write offline-verified stock firmware sections (real-hardware downgrade/rollback unverified) at any time, close all mouse software, run the companion `Rollback` / `StockRollback` updater for the mouse only, and close the updater once 100% completes and the mouse reboots.
-
-> **验证说明 / Verification Notice**: 当前所有构建、反汇编、Unicorn 仿真测试及字节校验均在离线环境完成，`physical_confirmation: false`（未做实机刷写与实机回滚确认）。 / All builds, disassembly checks, Unicorn emulation tests, and byte audits are performed strictly offline (`physical_confirmation: false`; neither flashing nor rollback has been confirmed on physical hardware).
+- 允许范围：源码阅读、离线构建、静态分析、模拟测试、文件完整性与 SHA-256 校验。
+- NOT VERIFIED：设备是否接受候选包、传感器实际帧率、同步效果、无线/电池表现、接收器实际状态及官方回滚效果。
+- 源码中的 PID 分支或寄存器映射只证明存在相应代码，不证明实体设备自动识别或功能已经生效。
