@@ -16,6 +16,7 @@ import re
 import struct
 import zipfile
 from pathlib import Path
+from output_guard import create_owned_temp, cleanup_owned_temp
 
 FW_MAJOR = 1
 FW_MINOR = 15
@@ -412,11 +413,9 @@ def build_v11509(official_path: Path, output_path: Path, force: bool = False) ->
 
     # 6. Write to temp file, verify independently, then publish
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = output_path.with_name(f".{output_path.name}.{os.getpid()}.tmp")
-    created_tmp = False
+    tmp_path, tmp_stream, tmp_identity = create_owned_temp(output_path)
     try:
-        with tmp_path.open("xb") as f:
-            created_tmp = True
+        with tmp_stream as f:
             f.write(new_exe)
             f.flush()
             os.fsync(f.fileno())
@@ -465,10 +464,8 @@ def build_v11509(official_path: Path, output_path: Path, force: bool = False) ->
             os.replace(tmp_path, output_path)
         else:
             os.rename(tmp_path, output_path)
-    except Exception:
-        if created_tmp and tmp_path.exists():
-            tmp_path.unlink()
-        raise
+    finally:
+        cleanup_owned_temp(tmp_path, tmp_identity)
 
     out_sha = hashlib.sha256(chk).hexdigest()
     dev2_out_sha = hashlib.sha256(chk_dev2).hexdigest()
