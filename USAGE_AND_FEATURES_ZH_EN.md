@@ -31,11 +31,11 @@
 
 ### 2.3 硬件移动同步 / Motion Sync (USB/RF Sync)
 
-- **开了有什么用（ON）**: 开启 Motion Sync：传感器每次采样都对齐 USB/无线轮询节拍，微调和慢速跟枪的轨迹极其平滑均匀，消除采样与回报错位带来的微抖。
-- **关了有什么用（OFF）**: 关闭 Motion Sync：传感器按自身自由频率出数，主机来查就直接拿最新值，理论极限延迟可少约半个轮询周期（8000Hz 下仅约 0.06ms，1000Hz 下约 0.5ms）。
-- **专业术语说明**: 将光学传感器 SPI 帧采样周期与 USB SOF / 2.4GHz 射频发包时钟锁相，消除采样时钟与轮询时钟不同步导致的拍频抖动（Polling Interval Jitter），代价是引入不超过半个轮询周期的确定性相位等待延迟。
-- **大白话说明**: 开了以后传感器踩着电脑节奏交作业，跟枪丝滑不抖；关了就是不等节拍直接抢跑，极客测试延迟略低一点点，但在 2K/4K/8K 回报率下这个延迟差几乎感觉不到，追求稳健跟枪建议开。
-- **English Guide**: **ON:** Phase-locks sensor SPI sampling to USB/RF polling intervals, eliminating beat-frequency jitter for ultra-smooth tracking. **OFF:** Runs unsynchronized for ~0.5 poll period lower theoretical latency (0.5ms @ 1kHz, 0.06ms @ 8kHz) with slightly less uniform intervals.
+- **开了有什么用（ON）**: 源码包含 Motion Sync 采样同步候选；实体设备是否执行、是否降低采样抖动及轨迹变化均未测量。
+- **关了有什么用（OFF）**: 源码选择异步采样候选；半个轮询周期仅为理想相位估算，不是端到端延迟实测。
+- **专业术语说明**: 源码意图将 SPI 采样与 USB/RF 时钟对齐；锁相是否实际建立、拍频抖动是否降低及相位等待上限均未通过真机测量确认。
+- **大白话说明**: 该选项旨在请求改变采样同步方式；跟枪平滑度、延迟差异及不同回报率下的体感均未实测，不提供游戏场景推荐。
+- **English Guide**: Source requests sensor SPI sampling alignment to USB/RF polling. Hardware phase lock, jitter reduction, and end-to-end latency are **NOT VERIFIED**; half-period figures are theoretical estimates, not measurements.
 
 ### 2.4 禁用传感器休眠 / Disable Sensor Rest Mode
 
@@ -47,27 +47,27 @@
 
 ### 2.5 直线修正 / Angle Snapping
 
-- **开了有什么用（ON）**: 开启直线修正：传感器内部算法会把接近水平或垂直的轻微手抖拉直，画直线、拉横向爆头线更稳。
-- **关了有什么用（OFF）**: 关闭直线修正（FPS 推荐）：100% 输出真实手部微调轨迹，斜向微调和精细跟枪完全不被算法干预。
-- **专业术语说明**: 使能光学传感器内部直线预测滤波器（PAW3950 寄存器 0:0x56 写入 0x0D，关闭为 0x00），对低幅值正交轴分量施加抑制阈值以拟合水平/垂直直线。
-- **大白话说明**: 开了以后系统会帮你把歪一点的横线/竖线强行掰直，适合绘图或只拉纯水平线；但打 FPS 精细跟枪和斜着拉枪时会感觉被吸附发黏，竞技玩家默认关掉。
-- **English Guide**: **ON:** Enables on-sensor straight-line prediction (PAW3950 reg 0:0x56 = 0x0D) to smooth out minor vertical/horizontal wobble. **OFF (Recommended for FPS):** Raw unmodified 1:1 tracking with zero line magnetism.
+- **开了有什么用（ON）**: 源码包含 PAW3950 `00:56` 直线修正寄存器候选；设备是否执行滤波及轨迹变化均未实测。
+- **关了有什么用（OFF）**: 源码选择关闭候选值；是否输出未经其他固件处理的原始轨迹未验证，不作 FPS 使用推荐。
+- **专业术语说明**: 源码映射 PAW3950 `00:56` 的 `0x0D/0x00` 候选值；传感器内部滤波算法与实际阈值行为未通过硬件验证。
+- **大白话说明**: 该选项旨在请求改变直线修正设置；绘图效果、斜向轨迹变化及竞技影响均未测量，不作使用推荐。
+- **English Guide**: Source maps PAW3950 angle-snapping candidates (`00:56 = 0x0D/0x00`). Hardware filtering and tracking effects are **NOT VERIFIED**; no raw-tracking or FPS recommendation is made.
 
 ### 2.6 波纹控制 / Ripple Control
 
-- **开了有什么用（ON）**: 开启波纹控制：对超高 DPI（如 6400+）下的高频光学噪点做平滑滤波，减少光标微小锯齿抖动。
-- **关了有什么用（OFF）**: 关闭波纹控制（低中 DPI 推荐）：零滤波延迟，传感器原始位移直接输出，微调最干脆。
-- **专业术语说明**: 启用传感器内部高 CPI 平滑滤波器以抑制超高分辨率下的抖动纹波，但会引入少量多帧均值平滑滞后。
-- **大白话说明**: 只有你用超高 DPI 光标自己发颤时才需要开；平时用 400/800/1600/3200 DPI 的玩家务必关掉，关了才是最纯粹无延迟的原始手感。
-- **English Guide**: **ON:** Smooths high-frequency jitter at very high DPIs (6400+), adding slight smoothing latency. **OFF (Recommended for 400–3200 DPI):** Zero smoothing, raw immediate sensor output.
+- **开了有什么用（ON）**: 源码包含高 CPI 平滑候选；设备是否执行滤波、是否减少抖动及延迟代价均未测量。
+- **关了有什么用（OFF）**: 源码选择关闭候选值；实际滤波路径与端到端延迟未验证，不承诺零滤波延迟或原始位移输出。
+- **专业术语说明**: 源码包含高 CPI 平滑参数候选；滤波算法、窗口长度与滞后量均未通过硬件/时序测量确认。
+- **大白话说明**: 该选项意在调整高 CPI 平滑；不同 DPI 下的抖动、轨迹和延迟效果均未测量，不提供 DPI 档位建议。
+- **English Guide**: Source contains candidate high-CPI smoothing settings. Hardware filtering, jitter reduction, and latency are **NOT VERIFIED**; no DPI-specific recommendation is made.
 
 ### 2.7 CPI 降档控制 / CPI Downshift Control
 
-- **开了有什么用（ON）**: 关闭/抑制 CPI 自动降档：防止传感器在特定低速或高 DPI 工况下内部切换分频档位，保证整个速度区间内分辨率与响应一致。
-- **关了有什么用（OFF）**: 维持原厂 CPI 降档策略：保持雷蛇出厂默认的内部动态分辨率/功耗管理行为。
-- **专业术语说明**: 控制光学传感器内部 CPI 动态降档/分频控制位（PAW3950 寄存器 5:0x44 bit6），抑制低速或过渡区间的内部档位切换引起的微小灵敏度非线性变化。
-- **大白话说明**: 防止传感器在慢速微调时自己悄悄换挡导致手感忽快忽慢。追求极致一致手感的玩家建议禁用降档；日常使用保持原厂即可。
-- **English Guide**: **Force Off / Disable Downshift:** Prevents internal sensor CPI divider shifts across speed transitions for uniform micro-adjustment feel (PAW3950 reg 5:0x44 bit6). **Stock:** Retains factory dynamic management.
+- **开了有什么用（ON）**: 源码包含 PAW3950 `05:44` bit6 设置候选；是否抑制内部 CPI 降档、分辨率一致性是否变化均未实测。
+- **关了有什么用（OFF）**: 源码选择默认值候选；实体设备是否执行原厂动态 CPI/功耗策略尚未验证。
+- **专业术语说明**: 源码映射 PAW3950 `05:44` bit6；内部降档机制、切换阈值及灵敏度非线性均未通过硬件测量确认。
+- **大白话说明**: 该选项旨在请求改变 CPI 降档控制；慢速微调是否存在换挡、是否改善一致性及功耗影响均未测量，不提供使用推荐。
+- **English Guide**: Source maps a PAW3950 `05:44` bit6 candidate. Internal CPI downshift behavior, sensitivity linearity, and power effects are **NOT VERIFIED**.
 
 ## 3. 离线构建与验证边界 / Offline Build & Validation Boundary
 
