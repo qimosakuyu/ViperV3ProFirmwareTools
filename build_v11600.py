@@ -920,9 +920,11 @@ def build_v11600(official_path: Path, output_path: Path, force: bool = False) ->
     orig_span = TABLE_END - TABLES[0]
     used_bytes = 14 * 8 + total_stream_bytes + sum(len(x[1]) for x in placements)
     reclaimed = orig_span - used_bytes
+    output_stat = output_path.stat()
     return {
         "output": str(output_path),
-        "size": output_path.stat().st_size,
+        "output_identity": (output_stat.st_dev, output_stat.st_ino),
+        "size": output_stat.st_size,
         "sha256": hashlib.sha256(output_path.read_bytes()).hexdigest(),
         "dev2_sha256": hashlib.sha256(chk_dev2).hexdigest(),
         "orig_tables_bytes": orig_span,
