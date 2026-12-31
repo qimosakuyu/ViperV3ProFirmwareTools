@@ -10,7 +10,9 @@
 
 
 > [!CAUTION]
-> **刷写安全红线 / Flashing Safety Redline**：刷写前务必关闭 Synapse 与所有鼠标驱动，并用有线直连主板 USB 接口——**严禁点击左侧「接收器 / Dongle」页签更新，仅允许点击右侧「鼠标 / Mouse」页签更新**（本仓库仅修改鼠标本体固件，误刷接收器极易导致无线接收器变砖）。进度到达 100% 后直接关闭更新器即可。
+> **仅限离线验证 / Offline validation only**：尚无独立真机刷写、功能读回、断电、无线稳定性或官方恢复验收证据。生成的更新器均为离线研究候选，不是经验证的设备更新器。**不要运行候选 EXE，不要连接设备刷写、降级或恢复，也不要执行 USB/HID 写操作。**
+>
+> No independent physical-device flashing, readback, power-cycle, wireless-stability, or official-recovery validation is available. Generated updaters are offline research candidates, not validated device updaters. **Do not run them or use them to flash, downgrade, or recover a device.**
 
 > **高风险实验性固件工具 · 独立非官方项目 / High-Risk Experimental Firmware Tool · Unofficial Independent Project**
 >
