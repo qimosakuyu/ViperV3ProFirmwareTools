@@ -19,15 +19,15 @@
 
 - **源码候选能力**：离线分析显示存在 0B:86 传感器寄存器访问与 nRF52840 GPIOTE/PPI/TIMER4 帧同步候选路径；最高 20,000 FPS 是参数/目标描述，不是实测性能或已验证设备能力。
 - **配套驱动源码**：RazerConfig 包含 00C0/00C1 PID 分支与相关功能页代码；实体设备自动识别、固件接受与功能可用性均为 `NOT VERIFIED`。
-- **English**: Live 0B:86 SPI register access + nRF52840 GPIOTE/PPI/TIMER4 hardware Frame Sync (up to 20,000 FPS sensor presets) + full rollback. Pair with RazerConfig v1.0.7+.
+- **English**: Source contains a candidate `0B:86` SPI path, nRF52840 GPIOTE/PPI/TIMER4 frame-sync implementation, and register presets labelled up to 20,000 FPS. Hardware acceptance, actual capture rate, timing, rollback, and RazerConfig compatibility are **NOT VERIFIED**.
 
 ### 2.2 PAW3950 硬件帧同步与高帧率预设 / PAW3950 Hardware Frame Sync & High-FPS Presets
 
-- **开了有什么用（ON）**: 开启 nRF52840 硬件帧同步（`op=0x10/0x11/0x12`）或 PAW3950 高帧率预设（最高 20,000 FPS）：固定传感器内部采样率并与无线发包时隙锁相，消除动态降帧带来的起步延迟与微抖。
-- **关了有什么用（OFF）**: 关闭硬件帧同步并切回原厂帧率档：恢复传感器原厂自适应变频策略，静止或慢速移动时自动降帧省电，无线续航回到官方水平。
-- **专业术语说明**: 通过 `0B:86` 控制 nRF52840 GPIOTE/PPI/TIMER4 硬件帧同步闭环，或写入 PAW3950 帧率寄存器组（`07:0x42` / `06:0x53` / `06:0x62`），在保持无线链路稳定的前提下降低采样相位漂移与峰峰值误差。
-- **大白话说明**: 原厂鼠标为了省电，手慢下来时传感器会偷偷降帧，突然甩枪那一瞬间偶尔会有轻微滞后感。开了硬件帧同步或高帧率预设就是让传感器一直满血踩点出数，急停微调更脆；关了就更省电。
-- **English Guide**: **Hardware Frame Sync / High-FPS ON:** Uses `0B:86` (`op=0x10/0x11/0x12`) nRF52840 GPIOTE/PPI/TIMER4 Frame Sync or PAW3950 FPS registers (`07:0x42` / `06:0x53` / `06:0x62`) to keep capture rate pinned up to 20,000 FPS and phase-aligned. **OFF / Stock:** Restores adaptive factory frame-rate scaling for maximum wireless battery life.
+- **开了有什么用（ON）**: 源码包含 nRF52840 帧同步命令及 PAW3950 帧率寄存器候选（标称最高 20,000 FPS）；设备是否接受、是否固定采样率及延迟/抖动变化均未实测。
+- **关了有什么用（OFF）**: 源码提供关闭/原厂值候选；固件是否恢复原厂自适应策略、静止降帧行为及续航变化均未验证。
+- **专业术语说明**: 源码涉及 `0B:86`、GPIOTE/PPI/TIMER4 及 PAW3950 寄存器组（`07:0x42` / `06:0x53` / `06:0x62`）；无线链路稳定性、相位漂移与峰峰值误差均未完成实测。
+- **大白话说明**: 该选项旨在请求改变传感器采样/同步配置；原厂是否动态降帧、是否减少起步延迟、是否改善急停微调及是否增加耗电均未测量，不作手感或续航承诺。
+- **English Guide**: Source includes candidate `0B:86` frame-sync operations and PAW3950 FPS register mappings (`07:0x42` / `06:0x53` / `06:0x62`). Device acceptance, actual capture rate, phase alignment, adaptive scaling, latency, and battery effects are **NOT VERIFIED**.
 
 ### 2.3 硬件移动同步 / Motion Sync (USB/RF Sync)
 
