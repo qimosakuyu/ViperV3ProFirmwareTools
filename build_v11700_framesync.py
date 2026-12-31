@@ -27,6 +27,7 @@ import tempfile
 import sys
 import zipfile
 from pathlib import Path
+from output_guard import create_owned_temp, cleanup_owned_temp
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -283,13 +284,17 @@ def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bo
     b15.require(fs_cmd_ram_va == 0x20022478, f"Unexpected fs_cmd_handler VA: 0x{fs_cmd_ram_va:08X}")
 
     # Step 2: Build audited v1.16.00 base in a temp file, then apply v1.17.00 overlay
-    tmp_v116 = output_exe.with_name(f".{output_exe.name}.{os.getpid()}.v116_base.tmp")
+    tmp_v116, seed_stream, seed_identity = create_owned_temp(output_exe)
+    seed_stream.close()
+    cleanup_owned_temp(tmp_v116, seed_identity)
+    tmp_v116_identity = None
     try:
-        b16.build_v11600(official_exe, tmp_v116, force=True)
+        base_result = b16.build_v11600(official_exe, tmp_v116, force=False)
+        tmp_v116_identity = tuple(base_result["output_identity"])
         base_exe = tmp_v116.read_bytes()
     finally:
-        if tmp_v116.exists():
-            tmp_v116.unlink()
+        if tmp_v116_identity is not None:
+            cleanup_owned_temp(tmp_v116, tmp_v116_identity)
 
     sfx_prefix = base_exe[:b15.ZIP_START_OFFSET]
     old_zip = zipfile.ZipFile(io.BytesIO(base_exe[b15.ZIP_START_OFFSET:]), "r")
@@ -414,9 +419,9 @@ def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bo
     csum_off = pe_off + 24 + 64
     struct.pack_into("<I", final_exe, csum_off, b15.calc_pe_checksum(final_exe))
 
-    tmp_out = output_exe.with_name(f".{output_exe.name}.{os.getpid()}.tmp")
+    tmp_out, tmp_stream, tmp_identity = create_owned_temp(output_exe)
     try:
-        with open(tmp_out, "wb") as f:
+        with tmp_stream as f:
             f.write(final_exe)
             f.flush()
             os.fsync(f.fileno())
@@ -444,8 +449,7 @@ def build_v11700(official_exe: Path, output_exe: Path, elf_path: Path, force: bo
 
         tmp_out.replace(output_exe)
     finally:
-        if tmp_out.exists():
-            tmp_out.unlink()
+        cleanup_owned_temp(tmp_out, tmp_identity)
     return {
         "version": FW_VERSION_STR,
         "output_exe": str(output_exe),
