@@ -39,11 +39,11 @@
 
 ### 2.4 禁用传感器休眠 / Disable Sensor Rest Mode
 
-- **开了有什么用（ON）**: 开启禁用休眠：传感器永不进入 Rest1/Rest2/Rest3 低功耗降频态，架枪几秒不动再瞬间拉枪零唤醒延迟。
-- **关了有什么用（OFF）**: 关闭禁用休眠（原厂默认）：鼠标静止片刻后自动降频休眠，大幅延长无线续航，轻微移动即可唤醒。
-- **专业术语说明**: 置位光学传感器休眠禁止标志位（PAW3950 寄存器 0:0x40 bit7 对应 Run/Rest 休眠控制位），阻止内部状态机从 Run 态切入低帧率 Rest 态，彻底消除静止架点后的首帧唤醒延迟。
-- **大白话说明**: 打狙架点不动时，原厂鼠标过一会儿会让传感器打个盹，突然出人拉枪那一下会慢半拍。开了禁用休眠就是让传感器一直瞪大眼睛不睡觉，架枪秒拉最跟手；代价是无线掉电会明显变快。
-- **English Guide**: **ON:** Forces the sensor to stay in active Run mode (PAW3950 reg 0:0x40 bit7), eliminating wake-up lag after holding an angle stationary. **OFF (Stock):** Allows automatic Rest1/2/3 sleep states for much longer wireless battery life.
+- **开了有什么用（ON）**: 源码请求设置 PAW3950 `00:40` bit7；实体设备是否接受、是否仍进入 Rest 状态及首帧唤醒延迟均未完成真机验证。
+- **关了有什么用（OFF）**: 选择源码定义的原厂默认值；实际休眠条件、唤醒行为及无线续航变化尚未测量。
+- **专业术语说明**: `0:0x40` bit7 被源码作为 Run/Rest 控制候选字段；状态机是否按预期响应及其对首帧延迟的影响均为 `NOT VERIFIED`。
+- **大白话说明**: 该选项旨在请求改变传感器休眠状态；是否减少唤醒延迟、是否增加无线功耗及幅度均未实测，不承诺“秒拉”或具体续航损失。
+- **English Guide**: **ON:** Requests a change to PAW3950 Run/Rest control (`0:0x40` bit7). Device acceptance, wake latency, Rest-state transitions, and battery effects are **NOT VERIFIED**. **OFF:** Selects the source-defined stock value; runtime behavior remains unverified.
 
 ### 2.5 直线修正 / Angle Snapping
 
