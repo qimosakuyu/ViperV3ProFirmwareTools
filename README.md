@@ -22,6 +22,22 @@
 
 [打开 v1.17.00-r3c 帧同步实验发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.17.00-r3c) · [打开 v1.16.00-r4 实验发布](https://github.com/qimosakuyu/ViperV3ProFirmwareTools/releases/tag/v1.16.00-r4) · [雷蛇官方输入下载页](https://mysupport.razer.com/app/answers/detail/a_id/14169) · [RazerConfig 各选项说明](https://github.com/qimosakuyu/RazerConfig/blob/main/README.md#高级传感器逐档说明)
 
+## v1.17.01 · 独立有线 USB SOF 晚读实验版 / Standalone Wired SOF Late-Read (Tail-Flash)
+
+> **独立源码边界与验证口径**：本版本基于 `v1.17.00-r3c` 拆分出 6 个独立文件（`build_v11700_tail_wired.py`、`framesync_v3p_tail.c`、`framesync_v3p_tail.ld`、`framesync_v3p_tail.elf`、`tail_flash_resources.py`、`test_v11700_tail_wired.py`），将有线 USB SOF 晚读模块放置于尾段 Flash XIP（`0x0002A000..0x0002A480`，1152 B），通过 SRAM 8B veneer 跳转，**不改动接收器（Dev1 / Flash1）**，冷启动默认关闭（有线回落原厂 `TIMER3.CC[1]=680us`、`PPI=0`），切无线时自动撤销 `PPI_CH9..11` 并恢复原厂周期。完整真机长期可靠性及降级回退验收仍处于 **HOLD** 状态，普通调参请直接使用驱动工具，无需刷写固件。
+
+| 文件 / File | Bytes | SHA-256 | 说明 / Notes |
+|---|---:|---|---|
+| `build_v11700_tail_wired.py` | 17,547 | `ae25e98912a3a9fb71585deb053565d66a38ce7e8e8edffd4f5e0cd24cdedaab` | 独立离线构建脚本（默认目标 `v1.17.01`） |
+| `framesync_v3p_tail.c` | 46,553 | `0c26d21b46ab993ec24b568ab221e8b81ec23fef35b14ce1baf30b1805fff8d4` | 独立 C 源码（0 BOM，含无线帧同步 + 尾段有线晚读 + RF_STATE 修复） |
+| `framesync_v3p_tail.ld` | 1,350 | `ef900da27b0452e342ccfc800d564ce25641ca9df833322ab3b1f8e9243d10a7` | 尾段 Flash XIP + SRAM 槽位链接脚本 |
+| `framesync_v3p_tail.elf` | 16,028 | `734b0e5bb6bfc10489a47945aa0abe1988cd7ee3a76c556eb3c439811c7f975e` | Arm GCC 14.2.1 可复现编译 ELF（开源原创源码编译，不含厂商载荷） |
+| `tail_flash_resources.py` | 11,900 | `15f357be52d7a8e68af10616f430802b41a9a075209b2c74abb4a28b356792e6` | 尾段 Flash 资源与布局校验模块 |
+| `test_v11700_tail_wired.py` | 10,941 | `1063080ef58c3b17d2c637aa52f1f8db05b104c0d47959e63115d38ae623ff6b` | 尾段有线晚读离线仿真测试（6/6 PASS） |
+
+- **离线双轨回归**：`python test_v11700_tail_wired.py`（6/6 PASS）与 `python test_v11700_framesync.py`（43/43 PASS，0 SKIP，0 FAIL）；Arm GCC 14.2.1 原位重编 `framesync_v3p_tail.elf` 字节级可复现。
+- **配合驱动**：有线晚读控制项已同步至 [ViperConfig v1.15.09-r6](https://github.com/qimosakuyu/ViperConfig/releases/tag/v1.15.09-r6)（0B:86 `op=0x13/0x14/0x15`）。
+
 ## v1.17.00-r3c · 鼠标端闭环帧同步实验版 / Experimental Mouse-Side Frame Sync
 
 > **重要原理边界（不误导）**：本工具**只修改鼠标端固件（Dev2），完全不改动接收器（Dongle / Dev1）固件**。它不是“接收器发硬触发信号”的双端硬件帧同步，而是**鼠标端单端硬件闭环锁相**——利用鼠标主控 nRF52840 的 `GPIOTE + PPI + TIMER4` 记录传感器运动边沿，以接收器已建立的 2.4G 无线读取**开始时刻**作参考，微调传感器 `07:42` 帧周期。默认目标是提前 18 µs，**不是实测延迟或性能提升**。实际提前量、运行功耗和无线稳定性仍需硬件测量；接收器端 100% 保持原厂固件不变。
